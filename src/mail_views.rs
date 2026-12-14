@@ -35,8 +35,10 @@ pub struct Scrolled {
 }
 
 impl Scrolled {
-    /// How long after its last step a scroll is over.
-    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+    /// How long after its last step a scroll is over: longer than between the steps of a
+    /// slow scroll, which handed the email back and forth between its picture and its view
+    /// at every step.
+    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
     /// Notes where the conversation is scrolled to at this frame.
     pub fn note(&mut self, offset: gpui::Point<gpui::Pixels>) {
@@ -243,6 +245,8 @@ pub struct Slot {
     first_under: Cell<Option<std::time::Instant>>,
     /// Its view is clear, last time's picture showing in its place (`hold_view`).
     held: Cell<bool>,
+    /// How many frames in a row its picture has been drawn in its place (`stand_in`).
+    standing: Cell<u32>,
     /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
     /// is told to drop it (`MailViews::sync`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
@@ -344,6 +348,23 @@ impl Slot {
             self.view.set_opaque(!hold);
         }
         hold
+    }
+
+    /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
+    /// whether its view is to step aside. Not in the first frames: the view leaves the
+    /// screen at once, while the frame with the picture shows a frame or two later
+    /// (`SHOWN_AFTER`), and between them the email was blank. Until then the view stays,
+    /// where the picture will be.
+    pub fn stand_in(&self, drawing: bool) -> bool {
+        /// The frames the app's drawing takes to reach the screen, at most.
+        const SHOWN_AFTER: u32 = 2;
+        let frames = if drawing {
+            self.standing.get().saturating_add(1)
+        } else {
+            0
+        };
+        self.standing.set(frames);
+        frames > SHOWN_AFTER
     }
 
     /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
@@ -684,6 +705,7 @@ impl MailViews {
                         first_look: std::cell::RefCell::new(None),
                         first_under: Cell::new(None),
                         held: Cell::new(false),
+                        standing: Cell::new(0),
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),
