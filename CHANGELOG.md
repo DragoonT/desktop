@@ -7,6 +7,7 @@
 - **Custom theme colors.** Settings › Appearance › Colors has a Custom choice: pick your own background, text, sidebar, accent and other colors for light and dark, starting from any preset, with a live preview and a warning when text would be hard to read. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Changed
+- **A reply docks in a message window too.** A reply written in a conversation's own window now sits under the conversation, as it does in the main window, instead of floating over it. Its pop-out button floats it, and the next reply opens as you left this one, in either window.
 - **Edit the quoted message in a reply or forward.** The quote under "•••" can now be changed like the rest of the message: delete parts or all of it, or bold, italicize, underline and link its words with the toolbar and shortcuts. Quoted text too dark or too light to read on your theme is shown in readable colours while you write, and is sent as it was. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Attachments preview in the system's Quick Look panel.** Previewing an attachment now opens macOS's own Quick Look panel, with Share, Markup and Open with, in place of the debugging tool it used before. Thanks, [phamleduy04](https://github.com/phamleduy04).
 - **New mail notifications show sooner.** Nimbra no longer downloads each new conversation in full before telling you about it: the notification and the inbox row come from the summary it already has, and the conversation is downloaded as any other is, by the usual prefetch or when you open it. Thanks, [Tsopic](https://github.com/Tsopic).
@@ -20,6 +21,8 @@
 - **Notification problems on macOS are easier to find.** The test notification waits for your answer to the permission prompt and is sent once, and a notification macOS refuses leaves its error code in the log. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Swipe with the mouse works with the sidebar hidden.** With **Swipe with the mouse** on, pressing a conversation and moving sideways did nothing while the sidebar was hidden: the swipe only followed the pointer while the sidebar was on screen.
 - **The Settings window no longer brings in the hidden sidebar.** Moving the pointer across the left edge of Settings slid the main window's hidden sidebar in, as if it were the main window's edge. Only the main window's own left edge brings it in now.
+- **Emails scroll smoothly on Linux.** While a conversation scrolled, an email's body could run a frame ahead of the window and show over the toolbar or a docked reply. A picture of the email now scrolls in step with everything else, and the email itself comes back as soon as you stop.
+- **Resizing a reply or new message is smooth on Linux.** While you dragged the composer's edge, the text you write in trailed the card and showed black stripes. A picture of it now stands in until you let go, as it already did when moving the card.
 
 ## [0.1.62] - 2026-12-13
 
