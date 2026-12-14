@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.63] - 2026-12-14
 
 ### New
 - **Nimbra stays in the tray, and opens at login on every system.** Closing the window now leaves Nimbra running in the tray on Windows and Linux, still checking for mail and notifying you; its icon opens Nimbra, and its menu checks for mail or quits. On a Mac it is an icon in the menu bar. Open Nimbra at login now works on Windows too, and opened at login Nimbra starts in the tray without a window. Turn it off in Settings › General › Keep Nimbra in the tray. Thanks, [ososstar](https://github.com/ososstar), for the idea.
