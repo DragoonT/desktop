@@ -1324,6 +1324,8 @@ impl Render for SettingsWindow {
         let back_stop = self.stops.get("settings-back", cx);
         let sections_stop = self.stops.get("settings-sections-back", cx);
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
             // A click puts the focus ring away until a key moves the focus again.
             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
@@ -1559,8 +1561,18 @@ impl Render for SettingsWindow {
                     ),
             )
             .children(dialog)
+            // On Linux a right-click in the signature's editor opens the app's menu, drawn
+            // in this window over everything else (`open_email_menu`).
+            .children(
+                self.owner
+                    .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
+            )
             // A dragged card lands or flies back over everything once let go (`glide.rs`).
             .child(crate::glide::layer(window))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, true, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }
 
@@ -6120,6 +6132,8 @@ impl SettingsWindow {
                 if mode == SigMode::Html || (mode == SigMode::Text && fits) || in_view =>
             {
                 let editor = self.sig_editor.clone();
+                let drawn = self.sig_editor.clone();
+                let editor_focus = self.sig_editor_focus.clone();
                 let field = div()
                     .id("sig-editor")
                     .key_context("Editor")
@@ -6143,9 +6157,17 @@ impl SettingsWindow {
                                         f32::from(bounds.size.width) - 2. * inset,
                                         f32::from(bounds.size.height) - 2. * inset,
                                     );
+                                    editor.prepaint(window)
+                                } else {
+                                    None
                                 }
                             },
-                            |_, _, _, _| {},
+                            // A native view draws itself; on Linux the app draws it.
+                            move |_, hitbox, window, cx| {
+                                if let Some(editor) = &drawn {
+                                    editor.paint(hitbox, &editor_focus, window, cx);
+                                }
+                            },
                         )
                         .size_full(),
                     );
