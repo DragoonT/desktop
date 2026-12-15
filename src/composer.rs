@@ -79,6 +79,8 @@ pub(super) struct Composer {
     /// The editor's content, as HTML and as plain text.
     pub(super) html: String,
     pub(super) text: String,
+    /// Inline pasted or reopened draft images keyed by placeholder id (`nimbra-img:<id>`).
+    pub(super) inline_images: HashMap<String, crate::paste_media::InlineImage>,
     /// The signature under what is written, kept apart from it: its id (empty for one a
     /// draft was saved with that Settings no longer has) and its cleaned HTML. `None`: no
     /// signature. Only a formatted message has one.
@@ -439,17 +441,33 @@ impl Composer {
             .filter(|t| !t.is_empty())
     }
 
+    /// Total bytes already used by attachments and referenced inline images.
+    pub(super) fn used_attachment_bytes(&self) -> u64 {
+        self.files
+            .iter()
+            .map(|f| f.bytes.len() as u64)
+            .sum::<u64>()
+            .saturating_add(self.kept.iter().map(|a| a.size).sum::<u64>())
+            .saturating_add(crate::paste_media::referenced_image_bytes(
+                &self.html,
+                &self.inline_images,
+            ))
+    }
+
     /// The message as it would be saved or sent.
     pub(super) fn outgoing(&self, cx: &App) -> mail::Outgoing {
-        let html = self.rich.then(|| match &self.quoted_html {
-            Some(quote) => {
-                crate::editor::message_html_quoting(&self.html, self.signature_html(), quote)
+        let html = self.rich.then(|| {
+            let written = crate::paste_media::expand_inline_images(&self.html, &self.inline_images);
+            match &self.quoted_html {
+                Some(quote) => {
+                    crate::editor::message_html_quoting(&written, self.signature_html(), quote)
+                }
+                None => crate::editor::message_html(
+                    &written,
+                    self.signature_html(),
+                    self.quoted.as_deref(),
+                ),
             }
-            None => crate::editor::message_html(
-                &self.html,
-                self.signature_html(),
-                self.quoted.as_deref(),
-            ),
         });
         mail::Outgoing {
             to: self.recipients(Field::To, cx),
@@ -493,9 +511,10 @@ impl Composer {
         })
     }
 
-    /// Anything typed or attached.
+    /// Anything typed, pasted or attached.
     pub(super) fn has_content(&self, cx: &App) -> bool {
-        (self.rich && !self.text.trim().is_empty())
+        (self.rich
+            && (!self.text.trim().is_empty() || crate::paste_media::has_inline_images(&self.html)))
             || self.chips.iter().any(|c| !c.is_empty())
             || !self.files.is_empty()
             || !self.kept.is_empty()
@@ -731,6 +750,7 @@ impl Nimbra {
             rich: !self.editor_failed,
             html: String::new(),
             text: String::new(),
+            inline_images: HashMap::new(),
             signature: None,
             show_signature: true,
             load: None,
@@ -1059,10 +1079,16 @@ impl Nimbra {
         };
         let focus = std::mem::take(&mut composer.focus_body);
         if shown != Some(serial) || composer.load.is_some() {
-            let html = composer
+            let raw = composer
                 .load
                 .take()
                 .unwrap_or_else(|| composer.html.clone());
+            let html = crate::paste_media::ingest_data_images(&raw, &mut composer.inline_images);
+            editor.allow_images(true);
+            editor.clear_images();
+            for (id, img) in &composer.inline_images {
+                editor.put_image(id, &img.data_uri);
+            }
             editor.load(
                 serial,
                 &html,
@@ -1184,6 +1210,8 @@ impl Nimbra {
                 let Some(composer) = self.composer_mut(session) else {
                     return;
                 };
+                let html =
+                    crate::paste_media::ingest_data_images(&html, &mut composer.inline_images);
                 let differs = composer.html != html;
                 composer.html = html;
                 composer.text = text;
@@ -1240,6 +1268,7 @@ impl Nimbra {
                     editor.insert_plain(&text);
                 }
             }
+            EditorEvent::Paste { session } => self.paste_into_composer(session, cx),
             EditorEvent::SignatureMenu { session, at } => {
                 if self.compose.as_ref().is_some_and(|c| c.serial == session) {
                     self.open_signature_menu(at, cx);
@@ -2627,8 +2656,11 @@ impl Nimbra {
         composer.edits += 1;
         composer.saved = false;
         let (serial, edits) = (composer.serial, composer.edits);
-        // Attachments make every save an upload, so those wait longer.
-        let pause = if composer.files.is_empty() && composer.kept.is_empty() {
+        // Attachments and inline images make every save an upload, so those wait longer.
+        let pause = if composer.files.is_empty()
+            && composer.kept.is_empty()
+            && !crate::paste_media::has_inline_images(&composer.html)
+        {
             2500
         } else {
             10_000
@@ -3518,18 +3550,94 @@ impl Nimbra {
         .detach();
     }
 
+    /// A paste the editor handed over because the clipboard holds pictures or files:
+    /// pictures go inline, other copied files are attached. Reading and converting happen
+    /// on the background executor. When the clipboard turns out to hold neither (text with
+    /// a picture of it beside, see `paste_media::is_text_paste`), the editor pastes it as
+    /// it pastes any text.
+    fn paste_into_composer(&mut self, session: u64, cx: &mut Context<Self>) {
+        use crate::paste_media::{self as media, ClipboardMedia};
+        let Some(composer) = self.compose.as_ref().filter(|c| c.serial == session) else {
+            return;
+        };
+        let used = composer.used_attachment_bytes();
+        match media::read_clipboard(cx) {
+            Some(ClipboardMedia::Files(paths)) => {
+                cx.spawn(async move |this, cx| {
+                    let prepared = cx
+                        .background_executor()
+                        .spawn(async move { media::prepare_pasted_files(paths, used) })
+                        .await;
+                    this.update(cx, |this, cx| match prepared {
+                        Ok(pasted) => {
+                            this.apply_pasted_images(session, Ok(pasted.images), cx);
+                            if !pasted.attach.is_empty()
+                                && this.compose.as_ref().is_some_and(|c| c.serial == session)
+                            {
+                                this.attach_files(pasted.attach, cx);
+                            }
+                        }
+                        Err(error) => this.apply_pasted_images(session, Err(error), cx),
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            Some(ClipboardMedia::Image(bytes)) => {
+                cx.spawn(async move |this, cx| {
+                    let prepared = cx
+                        .background_executor()
+                        .spawn(async move {
+                            media::prepare_pasted_image(&bytes, used).map(|img| vec![img])
+                        })
+                        .await;
+                    this.update(cx, |this, cx| {
+                        this.apply_pasted_images(session, prepared, cx);
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            None => {
+                if let Some(editor) = &self.editor {
+                    editor.paste_fallback();
+                }
+            }
+        }
+    }
+
+    /// Inserts prepared pictures at the editor's cursor, or shows why they were not.
+    fn apply_pasted_images(
+        &mut self,
+        session: u64,
+        result: Result<Vec<crate::paste_media::InlineImage>, crate::paste_media::PasteError>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = self.compose.as_mut().filter(|c| c.serial == session) else {
+            return;
+        };
+        match result {
+            Ok(images) => {
+                composer.error = None;
+                for img in images {
+                    if let Some(editor) = &self.editor {
+                        editor.insert_image(&img.id, &img.data_uri);
+                    }
+                    composer.inline_images.insert(img.id.clone(), img);
+                }
+            }
+            Err(error) => composer.error = Some(error.message()),
+        }
+        cx.notify();
+    }
+
     /// Reads picked or dropped files into the composer, within Gmail's 25 MB limit.
     fn attach_files(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
         let Some(composer) = &self.compose else {
             return;
         };
         let serial = composer.serial;
-        let used = composer
-            .files
-            .iter()
-            .map(|f| f.bytes.len() as u64)
-            .sum::<u64>()
-            + composer.kept.iter().map(|a| a.size).sum::<u64>();
+        let used = composer.used_attachment_bytes();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
