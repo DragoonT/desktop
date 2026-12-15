@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.65] - 2026-12-15
 
 ### Changed
 - **Move a message into its own window and back from the keyboard.** ⌘⇧F (Ctrl+Shift+F on Windows and Linux) now also puts a message written in its own window back where it came from, from that window too, and the buttons for it show the shortcut.
