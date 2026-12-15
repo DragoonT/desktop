@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.66] - 2026-12-15
 
 ### New
 - **Nimbra runs natively on Wayland.** On a Wayland desktop such as GNOME, KDE Plasma or Hyprland, Nimbra now draws its own Wayland windows instead of going through XWayland, so text stays sharp at every scale, including fractional ones such as 1.25 and 1.5. On X11 it works as before.
