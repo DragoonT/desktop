@@ -2,14 +2,18 @@
 //! then the same keys as in the main window, sent to that window.
 
 use super::*;
-use crate::app::app_tests::{asked_of, launched_with, rows, server_with};
+use crate::app::app_tests::{asked_of, launched_with, open_the_top, rows, server_with};
 use gpui::{VisualTestContext, WindowHandle};
 
-/// `o` in the app's window: the open thread in a window of its own.
+/// `o` in the app's window: the open thread (the top one, if none is yet) in a window of
+/// its own.
 fn open_in_window(
     nimbra: &Entity<Nimbra>,
     cx: &mut VisualTestContext,
 ) -> WindowHandle<MessageWindow> {
+    if nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()) {
+        open_the_top(cx);
+    }
     cx.simulate_keystrokes("o");
     cx.run_until_parked();
     nimbra

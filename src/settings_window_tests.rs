@@ -202,6 +202,7 @@ fn a_key_typed_for_a_shortcut_works_in_the_app() {
     );
     // In the app's window, Y marks the open thread done, and E no longer does.
     cx.update(|window, _| window.activate_window());
+    crate::app::app_tests::open_the_top(cx);
     let rows = |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| n.visible().len());
     cx.simulate_keystrokes("e");
     cx.run_until_parked();

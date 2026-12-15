@@ -178,6 +178,8 @@ fn the_app_opens_on_the_sample_mail() {
 fn j_and_k_move_through_the_list() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = open(&mut app);
+    // The first J opens the top thread; the next ones move.
+    cx.simulate_keystrokes("j");
     let first = nimbra.read_with(cx, |nimbra, _| nimbra.selected);
     cx.simulate_keystrokes("j");
     let next = nimbra.read_with(cx, |nimbra, _| nimbra.selected);
@@ -191,12 +193,40 @@ fn e_marks_the_open_thread_done() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = open(&mut app);
     let before = nimbra.read_with(cx, |nimbra, _| nimbra.visible().len());
+    // Nothing open yet: the first E opens the top thread, to be seen before it goes.
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(
+        nimbra.read_with(cx, |nimbra, _| nimbra.visible().len()),
+        before
+    );
+    assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
     cx.simulate_keystrokes("e");
     cx.run_until_parked();
     assert_eq!(
         nimbra.read_with(cx, |nimbra, _| nimbra.visible().len()),
         before - 1
     );
+}
+
+#[test]
+fn nothing_opens_until_asked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let (waits, top) = nimbra.read_with(cx, |nimbra, _| {
+        (nimbra.reader_waits(), nimbra.visible().first().copied())
+    });
+    assert!(waits, "the reader waits until a thread is opened");
+    // J opens the top thread, not the one after it.
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    let (waits, open) = nimbra.read_with(cx, |nimbra, _| (nimbra.reader_waits(), nimbra.selected));
+    assert!(!waits);
+    assert_eq!(Some(open), top);
+    // Esc closes it again.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.reader_waits()));
 }
 
 #[test]
@@ -436,6 +466,12 @@ pub(super) fn rows(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) ->
     })
 }
 
+/// J with nothing open yet: the top thread opens, as it must before a key acts on it.
+pub(super) fn open_the_top(cx: &mut gpui::VisualTestContext) {
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+}
+
 /// What the server was asked to do to thread `id`.
 pub(super) fn asked_of(fake: &Fake, id: &str) -> Vec<String> {
     fake.asked()
@@ -450,6 +486,7 @@ fn moving_to_an_unread_thread_reads_it_here_and_on_the_server() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
@@ -463,6 +500,7 @@ fn e_marks_the_thread_done_and_z_brings_it_back() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("e");
     cx.run_until_parked();
     // The next thread opens in its place, and is read.
@@ -484,6 +522,7 @@ fn backspace_puts_the_thread_in_the_trash() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("backspace");
     cx.run_until_parked();
     // The next thread opens in its place, and is read.
@@ -497,6 +536,7 @@ fn s_stars_the_thread_and_again_takes_the_star_off() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("s");
     cx.run_until_parked();
     assert_eq!(rows(&nimbra, cx), ["t1+", "t2*", "t3"]);
@@ -511,6 +551,7 @@ fn u_marks_a_read_thread_unread() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("u");
     cx.run_until_parked();
     assert_eq!(rows(&nimbra, cx), ["t1*", "t2*", "t3"]);
@@ -522,6 +563,7 @@ fn bang_reports_the_thread_as_spam() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("!");
     cx.run_until_parked();
     // The next thread opens in its place, and is read.
@@ -535,6 +577,7 @@ fn v_moves_the_thread_to_a_label_typed_in_the_palette() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("v");
     cx.simulate_input("Work");
     cx.simulate_keystrokes("enter");
@@ -553,6 +596,7 @@ fn h_snoozes_the_thread_until_the_time_picked() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
     cx.simulate_keystrokes("h");
     let menu = nimbra
         .read_with(cx, |nimbra, _| nimbra.snooze_window)

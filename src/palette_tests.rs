@@ -1,7 +1,7 @@
 //! The command palette, as a user does it: ⌘K, words typed, Return on the first row.
 
 use super::*;
-use crate::app::app_tests::{asked_of, launched_with, rows, wait};
+use crate::app::app_tests::{asked_of, launched_with, open_the_top, rows, wait};
 use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
 
@@ -28,6 +28,7 @@ fn a_command_found_by_its_name_runs_on_return() {
     let work = server();
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    open_the_top(cx);
     assert_eq!(
         palette(&nimbra, cx, "star"),
         PaletteRun::Command("toggle-star")
