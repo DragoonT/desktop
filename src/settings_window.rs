@@ -18,6 +18,10 @@ use crate::theme::Colors;
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
+#[cfg(any(target_os = "macos", test))]
+#[path = "notification_setup.rs"]
+mod notification_setup;
+
 #[path = "settings_backup.rs"]
 mod settings_backup;
 #[path = "settings_smime.rs"]
@@ -328,6 +332,8 @@ pub(super) struct SettingsWindow {
     diagnostics_note: Option<SharedString>,
     /// Backup: what Export or Import did last, or why it could not.
     backup_note: Option<SharedString>,
+    #[cfg(target_os = "macos")]
+    guide: notification_setup::Guide,
     /// Backup: a file read and checked, waiting for the dialog's Replace.
     confirm_import: Option<settings_backup::Import>,
     /// S/MIME: a certificate file picked, waiting for its password (typed in
@@ -615,6 +621,8 @@ impl SettingsWindow {
             diagnostics: None,
             diagnostics_note: None,
             backup_note: None,
+            #[cfg(target_os = "macos")]
+            guide: Default::default(),
             confirm_import: None,
             smime_picked: None,
             smime_password,
@@ -642,6 +650,10 @@ impl SettingsWindow {
             self.editing_account = None;
         }
         self.tab = tab;
+        #[cfg(target_os = "macos")]
+        if tab == Tab::Notifications {
+            crate::notify::refresh_settings();
+        }
         self.listing = false;
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
@@ -1285,6 +1297,9 @@ impl Render for SettingsWindow {
             self.read_mail_app(cx);
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    // Back from System Settings: read the notification permission again.
+                    #[cfg(target_os = "macos")]
+                    crate::notify::refresh_settings();
                     this.read_mail_app(cx);
                     // Senders may have been blocked or unblocked in the main window, and
                     // mail kept or cleared there.
@@ -7118,21 +7133,37 @@ impl SettingsWindow {
             n.settings.notify_about,
         );
         let shown = n.settings.notification_actions.clone();
-        // Said only when macOS is the reason nothing shows (read again on activation).
+        // The system can block alerts even when the app has them on.
         let blocked = t!("settings-notifications-blocked");
-        let notify_row = self.toggle(
+        #[cfg(target_os = "macos")]
+        let detail = "";
+        #[cfg(not(target_os = "macos"))]
+        let detail = if crate::notify::alerts_allowed() {
+            ""
+        } else {
+            &blocked
+        };
+        let notify_row = row(
             t,
-            "notify",
             &t!("settings-notify"),
-            if crate::notify::alerts_allowed() {
-                ""
-            } else {
-                &blocked
-            },
-            on,
-            cx,
-            |n| n.settings.notifications = !n.settings.notifications,
+            detail,
+            switch(t, on)
+                .id("notify")
+                .stop(self.stops.get("notify", cx).round(10.5), t)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
+                    #[cfg(target_os = "macos")]
+                    {
+                        this.guide.reset();
+                        crate::notify::refresh_settings();
+                    }
+                })),
         );
+        let mut rows = vec![notify_row];
+        #[cfg(target_os = "macos")]
+        if on {
+            rows.push(self.notification_setup(t, cx));
+        }
         // Which new mail notifies: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there are no notifications.
         let (inbox, all_folders) = (
@@ -7339,19 +7370,9 @@ impl SettingsWindow {
                 }
             })
             .collect();
+        rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
         vec![
-            group(
-                t,
-                None,
-                vec![
-                    notify_row,
-                    about_row,
-                    sound_row,
-                    pictures_row,
-                    badge_row,
-                    counts_row,
-                ],
-            ),
+            group(t, None, rows),
             group(t, Some(&t!("settings-notification-buttons")), buttons),
         ]
     }
