@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.67] - 2026-12-16
 
 ### New
 - **Writing help, with the model you choose.** Turn it on in Settings › AI and pick a model on your own computer (Ollama, LM Studio), your own Anthropic or OpenAI key, another service, or the Claude Code or Codex you already use. Press ⌘J (Ctrl+J) while writing to write or reply from a few words, improve, fix, shorten, expand, change the tone of, or translate what you wrote, and while reading to summarize a conversation; translate the newest message from the command bar. Answers appear as they're written and only go into your message when you say so. There is no Nimbra server in between, the model gets no tools, and nothing is sent until you ask. Thanks, [kejdis01](https://github.com/kejdis01).
