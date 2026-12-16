@@ -64,6 +64,14 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
+/// Whether the view reaches the screen ahead of the app's frame around it while the
+/// conversation scrolls (`super::moves_ahead_while_scrolling`).
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
+
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): short
+/// ones only, for memory; a view that runs ahead while scrolling needs taller ones.
+pub const TALLEST_PICTURE: f32 = 1500.;
+
 pub struct HtmlView {
     view: WebView,
     /// Where the view is (window points), and the hole cut in it, as last applied.
@@ -209,11 +217,8 @@ impl HtmlView {
         self.applied.set(Some(state));
         let (frame, hole) = state;
         // In the view's own coordinates, from its top-left corner.
-        let local = hole.and_then(|(x, y, w, h)| {
-            let (x, y) = (x - frame.0, y - frame.1);
-            (w > 0. && h > 0. && x < frame.2 && y < frame.3 && x + w > 0. && y + h > 0.)
-                .then_some((x as f64, y as f64, w as f64, h as f64))
-        });
+        let local = super::hole_within(frame, hole)
+            .map(|(x, y, w, h)| (x as f64, y as f64, w as f64, h as f64));
         let webview = self.view.webview();
         // SAFETY: main thread, live WKWebView; see `hole::set`.
         unsafe { hole::set(&*webview as *const _ as *mut objc::runtime::Object, local) };
