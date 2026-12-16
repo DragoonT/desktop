@@ -38,6 +38,7 @@
 - **Adding an account on Linux no longer hangs when the keyring doesn't start.** Nimbra waits 20 seconds for the system keyring, then says it didn't start and how to get one (GNOME Keyring, KWallet or KeePassXC), instead of waiting for minutes.
 - **JMAP accounts on more servers load their mail.** Servers that name conversations differently than most (such as Mailflare) no longer fail the Inbox and labels with "unexpected thread id" after the first download.
 - **Menus close on a click outside them on Windows.** A menu clicked away from within half a second of opening stayed open, through later clicks too, and several could pile up. Every menu now closes on the first click outside it, as on a Mac and on Linux. Thanks, [Overvault-64](https://github.com/Overvault-64).
+- **Forget works for every assistant in Settings › Assistants.** Forget did nothing for an assistant such as Claude Code, so it was never asked about again. It now forgets the assistant its row is for, and that assistant is asked again the next time it connects. Thanks, [Overvault-64](https://github.com/Overvault-64).
 
 ## [0.1.66] - 2026-12-15
 
