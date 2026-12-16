@@ -2385,8 +2385,19 @@ impl Nimbra {
                                     .unwrap_or(false)
                             } else {
                                 own.update(cx, |_, window, cx| {
-                                    this.update(cx, |this, cx| this.key_down(key, window, cx))
-                                        .unwrap_or(false)
+                                    let taken = this
+                                        .update(cx, |this, cx| this.key_down(key, window, cx))
+                                        .unwrap_or(false);
+                                    // A search takes what is typed wherever it lands: on a
+                                    // Mac the window it opened from can keep the keyboard
+                                    // (the ⋯ menu closing as it opens hands it back).
+                                    taken
+                                        || (this
+                                            .read_with(cx, |this, _| this.picker.is_some())
+                                            .unwrap_or(false)
+                                            && !key.modifiers.control
+                                            && !key.modifiers.platform
+                                            && window.dispatch_keystroke(key.clone(), cx))
                                 })
                                 .unwrap_or(false)
                             };
@@ -2745,7 +2756,7 @@ impl Nimbra {
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),
                 Some(MoreAction::Block) => self.toggle_block(cx),
-                Some(MoreAction::AiSummarize) => self.ai_summarize(cx),
+                Some(MoreAction::AiSummarize) => self.ai_summarize(self.more_from, cx),
                 Some(MoreAction::AiTranslate) => self.ai_translate_menu_from_more(cx),
                 None => {}
             },
