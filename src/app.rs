@@ -182,6 +182,8 @@ actions!(
         TogglePalette,
         OpenSnooze,
         MoveTo,
+        /// L: the tag button's menu of labels.
+        AddLabel,
         Dismiss,
         Confirm,
         ToggleTheme,
@@ -2758,19 +2760,36 @@ impl Nimbra {
                     t!("app-empty-bin", bin = bin),
                 )
             }
-            Some(Ask::DeleteLabel(_, name)) => (
-                t!("app-delete-label-title", name = short(name, 30)),
-                if self.folders_hold_mail(&self.account_id) {
-                    t!("app-delete-folder-body")
-                } else {
-                    t!("app-delete-label-body")
-                },
-                if self.shows_folders() {
-                    t!("app-delete-folder")
-                } else {
-                    t!("app-delete-label")
-                },
-            ),
+            Some(Ask::DeleteLabel(id, name)) => {
+                // One of Proton Mail Bridge's labels: the mail it is on stays in its folders.
+                let tag = self
+                    .labels
+                    .iter()
+                    .position(|l| l.id == *id)
+                    .is_some_and(|index| self.proton_tag(View::Label(index)));
+                // One of its folders: Proton keeps the mail in it, in All Mail.
+                let proton_folder = self
+                    .labels
+                    .iter()
+                    .any(|l| l.id == *id && l.proton == Some(crate::keyboard::Proton::Folders));
+                (
+                    t!("app-delete-label-title", name = short(name, 30)),
+                    if tag {
+                        t!("app-delete-proton-label-body")
+                    } else if proton_folder {
+                        t!("app-delete-proton-folder-body")
+                    } else if self.folders_hold_mail(&self.account_id) {
+                        t!("app-delete-folder-body")
+                    } else {
+                        t!("app-delete-label-body")
+                    },
+                    if self.shows_folders() && !tag {
+                        t!("app-delete-folder")
+                    } else {
+                        t!("app-delete-label")
+                    },
+                )
+            }
             Some(Ask::DeleteEveryLabel(name, accounts)) => (
                 t!("app-delete-label-title", name = short(name, 30)),
                 t!("app-delete-every-label-body", n = accounts.len()),
@@ -4706,6 +4725,13 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &MoveTo, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.open_palette(palette::PaletteMode::Move, cx);
+                }
+            }))
+            // L: the tag button's menu, where the mail has labels (not on a server of folders
+            // only, `targets_in_folders`).
+            .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
+                if !this.palette && this.aim(cx) && !this.targets_in_folders() {
+                    this.toggle_menu(Menu::Labels, window, cx);
                 }
             }))
             // Menu items grey out when they would do nothing (`MenuState`).
