@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.68] - 2026-12-16
 
 ### New
 - **Summaries and translations in a message window.** ⌘J (Ctrl+J), Translate and the ⋯ menu's writing help now work in a conversation opened in its own window, with the answer shown there under the subject.
