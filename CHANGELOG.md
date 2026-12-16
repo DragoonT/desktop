@@ -15,6 +15,7 @@
 ### Changed
 - **Nothing opens until you choose it.** When Nimbra or a mailbox opens, the reading pane shows the mailbox's name, how many conversations are unread and the keys to start, instead of opening the newest email. Nothing of that email is fetched or shown until you open it, so its images can't tell the sender you read it. J, K, Return or an action key such as E opens the top conversation first, and Esc closes the open one. Inbox Zero shows as before.
 - **Signatures keep their fonts and colors.** The signature editor in Settings has the composer's formatting toolbar, and a signature keeps the fonts, sizes, colors and alignment you give it. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Up-to-date libraries.** Nimbra is built on the newest fixes of the libraries it uses, including releases their authors withdrew for faults, and on a newer version of the one AI assistants connect through, which reads their messages more reliably. On a Mac it no longer depends on an old library that future versions of Rust won't build. Thanks, [pincetgore](https://github.com/pincetgore).
 
 ### Fixed
 - **Typing with an input method no longer closes Nimbra.** Pressing Backspace after a Chinese, Japanese or Korean input method shortened the text it was composing could crash a text field; the cursor now stays inside the text. Thanks, [zwsn](https://github.com/zwsn).
