@@ -12,7 +12,7 @@
 
 ### Changed
 - **Copied looks like a button.** After you copy a code from an email, Copied keeps the frame of a button instead of plain green text, so it stays clickable to copy again.
-- **A new app icon.** The eclipse rises from behind the envelope flap in a soft aurora, edge to edge in the icon's rounded square, light or dark to match your Mac. Tinted and Clear icons show it as a ring over the flap. All the alternate icons in Settings › Appearance › App Icon are redrawn to match, with three new ones: Blue Moon, Lunar Tide and Starlight. The icon is new on Windows and Linux too.
+- **A new app icon.** The eclipse rises from behind the envelope flap in a soft aurora, edge to edge in the icon's rounded square, light or dark to match your Mac. Tinted and Clear icons show it as a ring over the flap. All the alternate icons in Settings › Appearance › App Icon are redrawn to match, with three new ones: Blue Moon, Lunar Tide and Starlight. The icon is new on Windows and Linux too. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **The open folder shows changes made elsewhere right away.** On an IMAP server that can't report every folder's changes in one go, a folder other than the inbox was checked only every five minutes, even while you had it open, so a message read on your phone could stay unread for minutes. The folder you have open is now checked with every check for new mail, and as soon as you open it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
