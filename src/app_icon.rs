@@ -5,8 +5,8 @@
 //! app). The choice is kept next to the window's frame and put back at launch.
 //!
 //! The alternates are designed in Figma (🎨 Brand · App icon › Alternate app icons). Each
-//! is an Icon Composer document, `assets/app-icons/<key>.icon`, made from the default's
-//! layers, rendered to a 512 px PNG with the Dock's margin by `scripts/app-icons.py`.
+//! is a picture from there, rendered through Icon Composer to a 512 px PNG with the Dock's
+//! margin, `assets/app-icons/<key>.png`, by `scripts/app-icons.py`.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ macro_rules! alternate {
 }
 
 /// Every icon, the default first, in the order Settings shows them.
-pub const CHOICES: [Choice; 12] = [
+pub const CHOICES: [Choice; 15] = [
     Choice {
         key: DEFAULT,
         png: None,
@@ -50,6 +50,9 @@ pub const CHOICES: [Choice; 12] = [
     alternate!("sakura"),
     alternate!("spectrum"),
     alternate!("luxe"),
+    alternate!("blue-moon"),
+    alternate!("lunar-tide"),
+    alternate!("starlight"),
 ];
 
 pub const DEFAULT: &str = "nimbra";

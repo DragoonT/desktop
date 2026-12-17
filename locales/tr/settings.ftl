@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Tayf
 settings-app-icon-luxe = Lüks
+settings-app-icon-blue-moon = Mavi ay
+settings-app-icon-lunar-tide = Ay gelgiti
+settings-app-icon-starlight = Yıldız ışığı
 settings-app-icon-detail = Nimbra kapalıyken de { -dock } üzerinde gösterilir.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

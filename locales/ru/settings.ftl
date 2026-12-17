@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Сакура
 settings-app-icon-spectrum = Спектр
 settings-app-icon-luxe = Люкс
+settings-app-icon-blue-moon = Голубая луна
+settings-app-icon-lunar-tide = Лунный прилив
+settings-app-icon-starlight = Звёздный свет
 settings-app-icon-detail = Отображается { -dock }, даже когда Nimbra закрыта.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

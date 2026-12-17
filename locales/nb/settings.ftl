@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luksus
+settings-app-icon-blue-moon = Blåmåne
+settings-app-icon-lunar-tide = Månetidevann
+settings-app-icon-starlight = Stjernelys
 settings-app-icon-detail = Vises i { -dock }, også når Nimbra er lukket.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

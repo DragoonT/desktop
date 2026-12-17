@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spettro
 settings-app-icon-luxe = Lusso
+settings-app-icon-blue-moon = Luna blu
+settings-app-icon-lunar-tide = Marea lunare
+settings-app-icon-starlight = Luce delle stelle
 settings-app-icon-detail = Mostrata { $os ->
         [macos] nel Dock
         [windows] nella barra delle applicazioni

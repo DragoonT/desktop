@@ -221,6 +221,9 @@ settings-app-icon-synthwave = シンセウェーブ
 settings-app-icon-sakura = 桜
 settings-app-icon-spectrum = スペクトル
 settings-app-icon-luxe = リュクス
+settings-app-icon-blue-moon = ブルームーン
+settings-app-icon-lunar-tide = 月の潮
+settings-app-icon-starlight = 星明かり
 settings-app-icon-detail = Nimbraを閉じているときも{ -dock }に表示されます。
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

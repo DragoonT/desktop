@@ -224,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektri
 settings-app-icon-luxe = Luks
+settings-app-icon-blue-moon = Hëna blu
+settings-app-icon-lunar-tide = Batica e hënës
+settings-app-icon-starlight = Drita e yjeve
 settings-app-icon-detail = Shfaqet te { -dock }, edhe kur Nimbra është e mbyllur.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

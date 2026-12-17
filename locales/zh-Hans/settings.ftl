@@ -221,6 +221,9 @@ settings-app-icon-synthwave = 合成波
 settings-app-icon-sakura = 樱花
 settings-app-icon-spectrum = 光谱
 settings-app-icon-luxe = 奢华
+settings-app-icon-blue-moon = 蓝月
+settings-app-icon-lunar-tide = 月潮
+settings-app-icon-starlight = 星光
 settings-app-icon-detail = 显示在{ -dock }中，Nimbra 关闭时也会显示。
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

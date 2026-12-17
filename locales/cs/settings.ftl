@@ -229,6 +229,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Modrý měsíc
+settings-app-icon-lunar-tide = Měsíční příliv
+settings-app-icon-starlight = Svit hvězd
 settings-app-icon-detail = Zobrazuje se { -dock }, i když je Nimbra zavřená.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

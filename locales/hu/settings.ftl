@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luxus
+settings-app-icon-blue-moon = Kék hold
+settings-app-icon-lunar-tide = Holddagály
+settings-app-icon-starlight = Csillagfény
 settings-app-icon-detail = Megjelenik { -dock }, akkor is, ha a Nimbra be van zárva.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures

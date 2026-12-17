@@ -2,20 +2,19 @@
 """The app icon and its alternates (Settings › Appearance › App Icon), and the pictures
 made from them.
 
-The icon is an Icon Composer document, assets/AppIcon.icon, with a Default (light) and a
-Dark look. Each alternate is one too, assets/app-icons/<key>.icon, with one look in every
-appearance. Their layers are designed in Figma (🎨 Brand · App icon: the two "App Icon ·
-1024 (Icon Composer)" boards, and the Alternate app icons grid), each layer one frame,
-with its colours in the artwork.
+The icon is an Icon Composer document, assets/AppIcon.icon, with a Default (light), a Dark
+and a Tinted look. Its layers are designed in Figma (🎨 Brand · App icon: "Icon 1 · Square
+· Light" and "· Dark", built from the AppIcon/Fill, Glow, Corona, Eclipse and Flap
+components), each a full 1024 px square picture with its colours and shading in it. The
+alternates are the Alternate app icons grid: each one a single 1024 px picture.
 
     scripts/app-icons.py                  # write icon.json and render the pictures
     scripts/app-icons.py --import <dir>   # first take the layers from a Figma export
 
-An export is a folder per icon (default-light, default-dark and each alternate's key),
-holding each layer frame as <layer>.svg (Figma's SVG export of the frame). Layers come out
-at 1024 px whatever the frame's size, without Figma's shadows: Icon Composer draws the
-glass, its shadow and its highlights itself. The rim glow is blurred, so it goes in as a
-picture (needs rsvg-convert). The stars are loose dots in Figma, so stars.svg is kept.
+An export is a folder holding default-light/ and default-dark/, each with every layer as
+<layer>.png (backdrop, glow, corona, eclipse, flap: 1024 px, transparent around the art),
+and each alternate as <key>.png (1024 px, square, opaque). The alternates' pictures are
+not kept in the repository: without --import only the default is rendered again.
 
 Rendering needs Xcode's Icon Composer (ictool) and ImageMagick. It writes:
   assets/app-icons/<key>.png, nimbra.png, nimbra-dark.png   the Dock pictures (512 px, the
@@ -28,12 +27,10 @@ Linux's are made by scripts/linux-icons.sh, from the same document.
 
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,28 +44,23 @@ SIZE = 512
 # The icon itself, centred in SIZE: the margin every Dock icon has (824 of 1024).
 BODY = 412
 
-# The default's backgrounds (top, bottom), as on its Figma boards.
+# The default's backgrounds (top, bottom): under the backdrop, as on its Figma boards.
 DEFAULT_BG = {"light": ("#FDFCFA", "#E3DAF7"), "dark": ("#2C2559", "#35225A")}
-# Each alternate's background (top, bottom), as in the Figma grid.
-THEMES = {
-    "daybreak": ("#FFF7EE", "#F9D6C3"),
-    "borealis": ("#06202A", "#020709"),
-    "ember": ("#22090A", "#080203"),
-    "tide": ("#0A2246", "#020A16"),
-    "graphite": ("#3A3A3F", "#121214"),
-    "paper": ("#F7F4EE", "#ECE6DA"),
-    "full-moon": ("#141A3D", "#05071A"),
-    "synthwave": ("#1D0636", "#07010F"),
-    "sakura": ("#FFF3F7", "#F8CFDF"),
-    "spectrum": ("#17141F", "#060509"),
-    "luxe": ("#121110", "#030303"),
-}
+# The alternates, in the order Settings shows them (src/app_icon.rs).
+THEMES = ["daybreak", "borealis", "ember", "tide", "graphite", "paper", "full-moon",
+          "synthwave", "sakura", "spectrum", "luxe", "blue-moon", "lunar-tide", "starlight"]
 
-# Layers top to bottom in each group; Icon Composer draws the first on top.
-FLAP = ["flap"]
-ECLIPSE = ["eclipse-rim", "eclipse-disc"]
-LIGHT = ["rim-glow", "corona", "glow", "stars"]
-GLASS = {"flap", "eclipse-rim"}
+# Groups top to bottom, each with its layers; Icon Composer draws the first on top.
+GROUPS = [("Flap", ["flap"]), ("Eclipse", ["eclipse"]), ("Light", ["corona", "glow"]),
+          ("Background", ["backdrop"])]
+# Tinted (and Clear) show only the mark, in white, drawn as two shapes of their own: the
+# art's flap carries its shading and the rim is a hairline that tapers at its ends, so the
+# flap (flap-mark.svg) and a ring on the rim's circle (eclipse-ring.svg) take their place.
+TINTED = {}
+# The flap's middle line in the art (an end, the point, the other end) and its width.
+FLAP_LINE, FLAP_WIDTH = ((166, 615.4), (510.5, 778), (855, 615.4)), 78
+# The rim's circle in the art (centre, radius), the ring's width and where its ends sit.
+CENTRE, RADIUS, RING, END_Y = (507.5, 510.1), 278.5, 40, 636
 
 
 def srgb(hex_colour):
@@ -83,176 +75,114 @@ def gradient(top, bottom):
 
 # Importing from Figma
 
-SVG_NS = "http://www.w3.org/2000/svg"
-ET.register_namespace("", SVG_NS)
-
-
-def clean_svg(svg, layer, keep_filters):
-    """A Figma layer as Icon Composer wants it: only the layer frame's own group (Figma's
-    export can carry the canvas and the board around it), 1024 px, and no filters (the
-    flap's shadows) unless asked."""
-    root = ET.fromstring(svg)
-    q = f"{{{SVG_NS}}}"
-    group = next(e for e in root.iter(f"{q}g") if e.get("id") == layer)
-    defs = root.find(f"{q}defs")
-    out = ET.Element(f"{q}svg", {"width": "1024", "height": "1024",
-                                 "viewBox": root.get("viewBox"), "fill": "none"})
-    out.append(group)
-    if defs is not None:
-        out.append(defs)
-    if not keep_filters:
-        for parent in out.iter():
-            for child in list(parent):
-                if child.tag == f"{q}filter":
-                    parent.remove(child)
-            parent.attrib.pop("filter", None)
-    for e in out.iter(f"{q}g"):
-        e.attrib.pop("id", None)
-    return ET.tostring(out, encoding="unicode") + "\n"
-
-
-def take(src, dest_assets, rename=lambda name: name):
-    """Copy every layer of one Figma icon folder into an .icon's Assets. The rim glow is
-    blurred: Icon Composer gets it as a 1024 px picture, drawn by rsvg-convert."""
-    for f in sorted(src.glob("*.svg")):
-        name = rename(f.stem)
-        if f.stem.startswith("rim-glow"):
-            with tempfile.NamedTemporaryFile("w", suffix=".svg") as tmp:
-                tmp.write(clean_svg(f.read_text(), f.stem, keep_filters=True))
-                tmp.flush()
-                subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o",
-                                str(dest_assets / f"{name}.png"), tmp.name], check=True)
-        else:
-            (dest_assets / f"{name}.svg").write_text(clean_svg(f.read_text(), f.stem, False))
-
-
 def import_figma(export):
+    """The default's layers, with a -dark twin for each that differs in Dark."""
     assets = BASE / "Assets"
     shutil.rmtree(assets, ignore_errors=True)
     assets.mkdir(parents=True)
-    take(export / "default-light", assets)
-    # The dark board's layers get "-dark" once (some are named that way in Figma already).
-    take(export / "default-dark", assets, lambda n: n if n.endswith("-dark") else f"{n}-dark")
-    # A layer that's the same in both looks is kept once.
-    for dark in list(assets.glob("*-dark.*")):
-        light = assets / dark.name.replace("-dark", "")
-        if light.exists() and light.read_bytes() == dark.read_bytes():
-            dark.unlink()
-    for key in THEMES:
-        doc_assets = OUT / f"{key}.icon/Assets"
-        stars = doc_assets / "stars.svg"
-        kept = stars.read_text() if stars.exists() else None
-        shutil.rmtree(doc_assets, ignore_errors=True)
-        doc_assets.mkdir(parents=True)
-        take(export / key, doc_assets)
-        # The stars are loose dots in Figma, not a layer frame: they're kept as they are.
-        if kept:
-            stars.write_text(kept)
-
-
-# icon.json
-
-def file_of(assets, layer):
-    for ext in (".svg", ".png"):
-        if (assets / f"{layer}{ext}").exists():
-            return f"{layer}{ext}"
-    return None
-
-
-def group(name, layers):
-    g = {"name": name, "layers": layers}
-    if name == "Flap":
-        g |= {"shadow": {"kind": "layer-color", "opacity": 0.5},
-              "translucency": {"enabled": True, "value": 0.15},
-              "specular-specializations": [{"value": True}]}
-    elif name == "Eclipse":
-        g |= {"shadow": {"kind": "none", "opacity": 0.5},
-              "translucency": {"enabled": False, "value": 0.5},
-              "specular-specializations": [{"value": True}]}
-    else:
-        g |= {"shadow": {"kind": "none", "opacity": 0.5},
-              "translucency": {"enabled": False, "value": 0.5}}
-    return g
-
-
-def tinted(layer):
-    """Clear and Tinted show only the mark: the flap and a ring (eclipse-ring, in place of
-    the rim, which is a hairline without its glow), in white."""
-    if layer == "flap":
-        return {"fill-specializations": [
-            {"appearance": "tinted", "value": {"solid": "extended-gray:1.00000,1.00000"}}]}
-    return {"hidden-specializations": [{"appearance": "tinted", "value": True}]}
-
-
-# The ring Clear and Tinted show: the rim's circle, RING px wide, ends rounded under the flap.
-CENTRE, OUTER, RING, END_Y = (512, 527.19), 294.6, 26, 660
+    for _, layers in GROUPS:
+        for layer in layers:
+            light = (export / "default-light" / f"{layer}.png").read_bytes()
+            dark = (export / "default-dark" / f"{layer}.png").read_bytes()
+            (assets / f"{layer}.png").write_bytes(light)
+            if dark != light:
+                (assets / f"{layer}-dark.png").write_bytes(dark)
 
 
 def ring_svg():
-    from math import asin, cos, sin
+    """The ring Clear and Tinted show: a filled outline (an open stroke can't be filled the
+    same everywhere), RING px wide, its ends rounded under the flap."""
+    from math import asin, cos, pi, sin
     cx, cy = CENTRE
-    mid, half = OUTER - RING / 2, RING / 2
-    a = asin((END_Y - cy) / mid)  # below the horizontal, where each end sits
+    outer, inner, half = RADIUS + RING / 2, RADIUS - RING / 2, RING / 2
+    a = asin((END_Y - cy) / RADIUS)  # below the horizontal, where each end's middle sits
 
     def at(r, angle):
         return f"{cx + r * cos(angle):.2f} {cy + r * sin(angle):.2f}"
 
-    left, right = 3.141592653589793 - a, a
-    d = (f"M{at(OUTER, left)} A{OUTER} {OUTER} 0 1 1 {at(OUTER, right)} "
-         f"A{half} {half} 0 0 1 {at(OUTER - RING, right)} "
-         f"A{OUTER - RING:.2f} {OUTER - RING:.2f} 0 1 0 {at(OUTER - RING, left)} "
-         f"A{half} {half} 0 0 1 {at(OUTER, left)}Z")
+    left, right = pi - a, a
+    d = (f"M{at(outer, left)} A{outer} {outer} 0 1 1 {at(outer, right)} "
+         f"A{half} {half} 0 0 1 {at(inner, right)} "
+         f"A{inner} {inner} 0 1 0 {at(inner, left)} "
+         f"A{half} {half} 0 0 1 {at(outer, left)}Z")
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
             f'viewBox="0 0 1024 1024" fill="none"><path d="{d}" fill="#FFFFFF"/></svg>\n')
 
 
-def ring_layer():
-    return {"name": "eclipse-ring", "image-name": "eclipse-ring.svg", "glass": True,
+def flap_svg():
+    """The flap Clear and Tinted show: its middle line, FLAP_WIDTH wide, ends rounded."""
+    (x1, y1), (x2, y2), (x3, y3) = FLAP_LINE
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
+            'viewBox="0 0 1024 1024" fill="none">'
+            f'<path d="M{x1} {y1}L{x2} {y2}L{x3} {y3}" stroke="#FFFFFF" '
+            f'stroke-width="{FLAP_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>'
+            '</svg>\n')
+
+
+def mark_layer(name):
+    """A layer only Clear and Tinted show, in white."""
+    return {"name": name, "image-name": f"{name}.svg", "glass": False,
             "hidden-specializations": [{"value": True}, {"appearance": "tinted", "value": False}],
             "fill-specializations": [
-                {"appearance": "tinted", "value": {"solid": "extended-gray:0.90000,1.00000"}}]}
+                {"appearance": "tinted", "value": {"solid": "extended-gray:1.00000,1.00000"}}]}
+
+
+# icon.json
+
+def group(name, layers):
+    g = {"name": name, "layers": layers,
+         "shadow": {"kind": "layer-color" if name == "Flap" else "none", "opacity": 0.5},
+         "translucency": {"enabled": False, "value": 0.5}}
+    if name == "Flap":
+        g["specular-specializations"] = [{"value": True}]
+    return g
 
 
 def default_document():
-    """The default: each layer that differs in Dark has a -dark twin, shown only there."""
+    """The default. The art carries its own shading, so no layer is glass; a layer that
+    differs in Dark has a -dark twin, shown only there."""
     assets = BASE / "Assets"
     groups = []
-    for name, names in (("Flap", FLAP), ("Eclipse", ECLIPSE), ("Light", LIGHT)):
+    for name, names in GROUPS:
         layers = []
         for layer in names:
-            light, dark = file_of(assets, layer), file_of(assets, f"{layer}-dark")
-            if dark:
-                layers.append({"name": f"{layer}-dark", "image-name": dark, "glass": layer in GLASS,
-                               "hidden-specializations": [{"value": True},
-                                                          {"appearance": "dark", "value": False},
-                                                          {"appearance": "tinted", "value": True}]})
-            if light:
-                entry = {"name": layer, "image-name": light, "glass": layer in GLASS} | tinted(layer)
-                if dark:
-                    # Hidden in Dark, where its twin shows; Tinted keeps what tinted() says.
-                    hidden = entry.get("hidden-specializations", [])
-                    entry["hidden-specializations"] = [{"appearance": "dark", "value": True}] + hidden
-                layers.append(entry)
+            in_tinted = layer in TINTED
+            if (assets / f"{layer}-dark.png").exists():
+                layers.append({"name": f"{layer}-dark", "image-name": f"{layer}-dark.png",
+                               "glass": False,
+                               "hidden-specializations": [
+                                   {"value": True}, {"appearance": "dark", "value": False},
+                                   {"appearance": "tinted", "value": True}]})
+                hidden = [{"appearance": "dark", "value": True}]
+            else:
+                hidden = []
+            entry = {"name": layer, "image-name": f"{layer}.png", "glass": False}
+            if in_tinted:
+                grey = f"extended-gray:{TINTED[layer]:.5f},1.00000"
+                entry["fill-specializations"] = [
+                    {"appearance": "tinted", "value": {"solid": grey}}]
+            entry["hidden-specializations"] = hidden + [
+                {"appearance": "tinted", "value": not in_tinted}]
+            layers.append(entry)
         if name == "Eclipse":
-            layers.insert(0, ring_layer())
-        if layers:
-            groups.append(group(name, layers))
+            layers.insert(0, mark_layer("eclipse-ring"))
+        if name == "Flap":
+            layers.insert(0, mark_layer("flap-mark"))
+        groups.append(group(name, layers))
     return {"fill-specializations": [{"value": gradient(*DEFAULT_BG["light"])},
                                      {"appearance": "dark", "value": gradient(*DEFAULT_BG["dark"])}],
             "groups": groups, "supported-platforms": {"squares": "shared"}}
 
 
-def alternate_document(key):
-    """An alternate: one look in every appearance (an alternate is the colours it shows)."""
-    assets = OUT / f"{key}.icon/Assets"
-    groups = []
-    for name, names in (("Flap", FLAP), ("Eclipse", ECLIPSE), ("Light", LIGHT)):
-        layers = [{"name": layer, "image-name": file_of(assets, layer), "glass": layer in GLASS}
-                  for layer in names if file_of(assets, layer)]
-        if layers:
-            groups.append(group(name, layers))
-    return {"fill-specializations": [{"value": gradient(*THEMES[key])}], "groups": groups,
-            "supported-platforms": {"squares": "shared"}}
+def alternate_document(doc, picture):
+    """An alternate as a throwaway Icon Composer document: its picture, edge to edge, one
+    look in every appearance. Icon Composer gives it the system's shape and edge."""
+    (doc / "Assets").mkdir(parents=True)
+    shutil.copyfile(picture, doc / "Assets/art.png")
+    art = {"name": "art", "image-name": "art.png", "glass": False}
+    (doc / "icon.json").write_text(json.dumps(
+        {"groups": [group("Art", [art])], "supported-platforms": {"squares": "shared"}},
+        indent=2) + "\n")
 
 
 # Rendering
@@ -306,18 +236,19 @@ def main():
         import_figma(args.export)
 
     (BASE / "Assets/eclipse-ring.svg").write_text(ring_svg())
+    (BASE / "Assets/flap-mark.svg").write_text(flap_svg())
     (BASE / "icon.json").write_text(json.dumps(default_document(), indent=2) + "\n")
-    for key in THEMES:
-        doc = OUT / f"{key}.icon"
-        (doc / "icon.json").write_text(json.dumps(alternate_document(key), indent=2) + "\n")
 
     render(BASE, OUT / "nimbra.png", SIZE, BODY)
     render(BASE, OUT / "nimbra-dark.png", SIZE, BODY, "Dark")
-    for key in THEMES:
-        render(OUT / f"{key}.icon", OUT / f"{key}.png", SIZE, BODY)
-        print(f"{key}: {OUT / f'{key}.png'}")
     with tempfile.TemporaryDirectory() as scratch:
-        render_extras(Path(scratch))
+        scratch = Path(scratch)
+        for key in THEMES if args.export else []:
+            doc = scratch / f"{key}.icon"
+            alternate_document(doc, args.export / f"{key}.png")
+            render(doc, OUT / f"{key}.png", SIZE, BODY)
+            print(f"{key}: {OUT / f'{key}.png'}")
+        render_extras(scratch)
 
 
 if __name__ == "__main__":

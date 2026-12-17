@@ -221,6 +221,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spectru
 settings-app-icon-luxe = Lux
+settings-app-icon-blue-moon = Lună albastră
+settings-app-icon-lunar-tide = Maree lunară
+settings-app-icon-starlight = Lumina stelelor
 settings-app-icon-detail = Afișată în { -dock }, chiar și când Nimbra este închisă.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
