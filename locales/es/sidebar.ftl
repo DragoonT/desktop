@@ -11,7 +11,11 @@ sidebar-check-mail = Comprobar correo
 
 sidebar-offline = Sin conexión
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Sin conexión · { $n } en espera
+sidebar-offline-waiting =
+    { $n ->
+        [one] Sin conexión · { $n } cambio en espera
+       *[other] Sin conexión · { $n } cambios en espera
+    }
 sidebar-offline-detail = Los cambios se guardan y se envían cuando vuelva la conexión
 
 ## Search field

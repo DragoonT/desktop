@@ -4,6 +4,7 @@
 use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
+use nimbra_core::outbox;
 
 /// A thread to open as soon as the list has it (`Nimbra::open_when_listed`): one a
 /// notification or a search result asked for.
@@ -3565,6 +3566,7 @@ impl Nimbra {
                 removed,
             }],
             None,
+            None,
             cx,
         );
     }
@@ -3593,7 +3595,11 @@ impl Nimbra {
         match &mut self.gathering {
             // Inside another gathering: that one starts them.
             Some(outer) if after.is_none() => outer.extend(gathered),
-            _ => self.start_steps(gathered, after, cx),
+            _ => {
+                // Two threads or more: an action of its own in the queue (`queue.rs`).
+                let job = self.begin_job(&gathered, cx);
+                self.start_steps(gathered, after, job, cx);
+            }
         }
     }
 
@@ -3603,6 +3609,7 @@ impl Nimbra {
         &mut self,
         gathered: Vec<Gathered>,
         after: Option<Over>,
+        job: Option<u64>,
         cx: &mut Context<Self>,
     ) {
         for batch in batches(gathered) {
@@ -3614,6 +3621,13 @@ impl Nimbra {
             }
             let ids: Vec<(String, bool)> =
                 batch.iter().map(|g| (g.id.clone(), g.removed)).collect();
+            // On disk before it goes out, and off it once settled: a change never heard
+            // back about (a crash, power lost) is made by the next run (`outbox::recover`).
+            let store = self.store_of(&account);
+            let made: Vec<_> = ids
+                .iter()
+                .map(|(id, _)| (id.clone(), change.into()))
+                .collect();
             let steps: Vec<_> = batch
                 .into_iter()
                 .map(|g| self.steps.start(g.account, g.id, g.change))
@@ -3629,17 +3643,77 @@ impl Nimbra {
                 if let Some(after) = after {
                     after.await.ok();
                 }
+                // Its action, or a thread of it, cancelled meanwhile: ended here, never
+                // sent, and put back.
+                let all = vec![true; ids.len()];
+                let send = match job {
+                    Some(job) => this
+                        .update(cx, |this, cx| {
+                            let threads: Vec<(&str, &str)> = ids
+                                .iter()
+                                .map(|(id, _)| (account.as_str(), id.as_str()))
+                                .collect();
+                            let send = this.jobs.turn(job, &threads);
+                            this.queue_changed();
+                            cx.notify();
+                            send
+                        })
+                        .unwrap_or(all),
+                    None => all,
+                };
+                let going: Vec<_> = made
+                    .iter()
+                    .zip(&send)
+                    .filter(|(_, send)| **send)
+                    .map(|(made, _)| made.clone())
+                    .collect();
+                let write_down = Going::writer(&store, &going);
                 let results = cx
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
-                        leaving::Step::run_all(&steps, &*client)
+                        let (mut sent, mut ended) = (Vec::new(), Vec::new());
+                        for (index, step) in steps.into_iter().enumerate() {
+                            if send[index] {
+                                sent.push((index, step));
+                            } else {
+                                ended.push((index, step));
+                            }
+                        }
+                        let mut results: Vec<Option<anyhow::Result<()>>> =
+                            std::iter::repeat_with(|| None).take(send.len()).collect();
+                        let ended_steps: Vec<_> = ended.iter().map(|(_, s)| s.clone()).collect();
+                        let ended_results =
+                            leaving::Step::end_all(&ended_steps, || super::queue::Cancelled.into());
+                        for ((index, _), result) in ended.iter().zip(ended_results) {
+                            results[*index] = Some(result);
+                        }
+                        if !sent.is_empty() {
+                            write_down();
+                            let sent_steps: Vec<_> = sent.iter().map(|(_, s)| s.clone()).collect();
+                            let sent_results = leaving::Step::run_all(&sent_steps, &*client);
+                            for ((index, _), result) in sent.iter().zip(sent_results) {
+                                results[*index] = Some(result);
+                            }
+                        }
+                        results
+                            .into_iter()
+                            .map(|result| {
+                                result.unwrap_or_else(|| Err(anyhow::anyhow!("no answer")))
+                            })
+                            .collect::<Vec<_>>()
                     })
                     .await;
                 drop(turn);
                 this.update(cx, |this, cx| {
                     for ((id, removed), result) in ids.into_iter().zip(results) {
-                        this.step_ended(account.clone(), id, change, removed, result, cx);
+                        this.step_ended(account.clone(), id, change, removed, result, job, cx);
+                    }
+                    if let Some(store) = &store {
+                        outbox::settled(store, made);
+                    }
+                    if job.is_some() {
+                        cx.notify();
                     }
                 })
                 .ok();
@@ -3648,8 +3722,94 @@ impl Nimbra {
         }
     }
 
+    /// Puts changes that could not go out in their account's offline queue, to be made once
+    /// the connection is back. Whether it has a queue to keep them in.
+    fn keep_for_later(
+        &mut self,
+        account: &str,
+        changes: Vec<(String, outbox::Action)>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if account == self.account_id {
+            self.outbox.changes.extend(changes);
+            self.save_outbox();
+            self.went_offline(cx);
+        } else if self.queue_away(account, changes) {
+            self.notice = Some(t!("app-mailbox-account-offline"));
+            cx.notify();
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Before `action` goes to the server for threads `ids` of `account` outside
+    /// `start_steps` (a label, a move, a delete for good): written down first
+    /// (`outbox::setting_out`), so it is not lost if the app stops on its way. `None` when
+    /// something before it waits for the connection: it is put in line after that and is
+    /// not to be sent now.
+    pub(super) fn going_out(
+        &mut self,
+        account: &str,
+        ids: &[String],
+        action: outbox::Action,
+        cx: &mut Context<Self>,
+    ) -> Option<Going> {
+        let made: Vec<_> = ids.iter().map(|id| (id.clone(), action.clone())).collect();
+        let waits = if account == self.account_id {
+            let queued = |(id, _): &(String, outbox::Action)| ids.contains(id);
+            self.outbox.changes.iter().any(queued)
+        } else {
+            self.away_waiting.contains(account)
+        };
+        if waits && self.keep_for_later(account, made.clone(), cx) {
+            return None;
+        }
+        Some(Going {
+            account: account.to_string(),
+            store: self.store_of(account),
+            made,
+        })
+    }
+
+    /// `going_out`'s change came back from the server: off the record, and in line for the
+    /// connection if it could not go out. Whether it was kept for later.
+    pub(super) fn came_back(
+        &mut self,
+        going: Going,
+        error: Option<&anyhow::Error>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let offline = error.is_some_and(|error| error.is::<mail::Offline>());
+        let kept = offline && self.keep_for_later(&going.account, going.made.clone(), cx);
+        if let Some(store) = &going.store {
+            outbox::settled(store, going.made);
+        }
+        kept
+    }
+
+    /// `came_back` for each account's part of work that stops at the first account it fails
+    /// for (`delete_each`, `empty_each`): those before it went through, and it and those
+    /// after it are kept for the connection if it failed offline. Whether they were.
+    pub(super) fn all_came_back(
+        &mut self,
+        goings: Vec<Going>,
+        failed: Option<(&str, &anyhow::Error)>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let mut reached = false;
+        let mut kept = failed.is_some();
+        for going in goings {
+            reached |= failed.is_some_and(|(account, _)| account == going.account);
+            let error = failed.filter(|_| reached).map(|(_, error)| error);
+            kept &= self.came_back(going, error, cx) || error.is_none();
+        }
+        kept
+    }
+
     /// A change to a thread came back from the server: settled in order, kept for the
     /// connection if it could not go out, or undone here if it was refused.
+    #[allow(clippy::too_many_arguments)]
     fn step_ended(
         &mut self,
         account: String,
@@ -3657,6 +3817,7 @@ impl Nimbra {
         change: mail::Change,
         removed: bool,
         result: anyhow::Result<()>,
+        job: Option<u64>,
         cx: &mut Context<Self>,
     ) {
         let settled = self.steps.settle(&account, &id);
@@ -3674,19 +3835,23 @@ impl Nimbra {
             .map(|(step, _)| (step.id.clone(), step.change.clone()))
             .collect();
         // An account with no store has nowhere to keep it: undone, and said.
-        let mut kept = shown || self.other_stores.contains_key(&account);
-        if !waiting.is_empty() {
-            if shown {
-                self.outbox.changes.extend(waiting);
-                self.save_outbox();
-                self.went_offline(cx);
-            } else if self.queue_away(&account, waiting) {
-                self.notice = Some(t!("app-mailbox-account-offline"));
-                cx.notify();
-            } else {
-                kept = false;
-            }
-        }
+        let kept = if waiting.is_empty() {
+            shown || self.other_stores.contains_key(&account)
+        } else {
+            self.keep_for_later(&account, waiting, cx)
+        };
+        // A move's label, before its action may go (`queue::Jobs::prune`).
+        let move_label = job
+            .and_then(|job| self.jobs.get(job))
+            .and_then(|job| match &job.kind {
+                super::queue::Kind::Move { label, .. } => Some(label.clone()),
+                super::queue::Kind::Change(_) => None,
+            });
+        // Counted in its action; of an action's failures, only the first is said.
+        let say = match job {
+            Some(job) => self.job_step_ended(job, (&account, &id), &result, kept),
+            None => true,
+        };
         let Err(error) = result else {
             return;
         };
@@ -3706,18 +3871,36 @@ impl Nimbra {
             self.persist(cx);
             return;
         }
-        // Refused: the kept mail goes back as it was.
-        if let Some(undo) = change.inverse() {
-            self.relabel_kept(&account, &id, undo);
-        }
-        // Put back wherever the thread is by now.
-        if removed && let Some(row) = self.row_of(&id, &account) {
-            self.done[row] = false;
-            if let Some(position) = self.history.iter().rposition(|i| *i == row) {
-                self.forget_cleared(position, cx);
+        // Refused, or cancelled before it went out: put back as it was, wherever the thread
+        // is by now. A cancel is not said.
+        let cancelled = error.is::<super::queue::Cancelled>();
+        if cancelled || job.is_some() {
+            self.put_back(&account, &id, change, removed, cx);
+            // A move cancelled: its label, on first (the move waits for it), comes off.
+            if cancelled
+                && let Some(label) = move_label
+                && let Some(row) = self.row_of(&id, &account)
+            {
+                self.moved.remove(&id);
+                self.remove_label(row, label, cx);
+            }
+        } else {
+            // As before: a star or a read flag refused alone is left to the next check.
+            if let Some(undo) = change.inverse() {
+                self.relabel_kept(&account, &id, undo);
+            }
+            if removed && let Some(row) = self.row_of(&id, &account) {
+                self.done[row] = false;
+                if let Some(position) = self.history.iter().rposition(|i| *i == row) {
+                    self.forget_cleared(position, cx);
+                }
             }
         }
-        self.fail(error, cx);
+        if cancelled {
+            cx.notify();
+        } else if say {
+            self.fail(error, cx);
+        }
     }
 
     /// "Load more" at the end of the list: the next page of the mailbox.
@@ -4438,6 +4621,36 @@ pub(super) struct StoreOpened {
     tally: Option<crate::tally::Kept>,
 }
 
+/// A change on its way to the server outside `start_steps` (`Nimbra::going_out`), until
+/// it comes back (`Nimbra::came_back`).
+pub(super) struct Going {
+    account: String,
+    store: Option<Arc<crate::store::Store>>,
+    made: Vec<(String, outbox::Action)>,
+}
+
+impl Going {
+    /// What writes it down (`outbox::setting_out`), to call where it is sent, just before.
+    /// Blocking (disk).
+    pub(super) fn write_down(&self) -> impl FnOnce() + Send + 'static {
+        Going::writer(&self.store, &self.made)
+    }
+
+    fn writer(
+        store: &Option<Arc<crate::store::Store>>,
+        made: &[(String, outbox::Action)],
+    ) -> impl FnOnce() + Send + 'static {
+        let (store, made) = (store.clone(), made.to_vec());
+        move || {
+            if let Some(store) = store
+                && outbox::setting_out(&store, &made).is_err()
+            {
+                eprintln!("nimbra: could not write down a change on its way");
+            }
+        }
+    }
+}
+
 impl StoreRead {
     /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
     /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
@@ -4454,6 +4667,9 @@ impl StoreRead {
         let opened = crate::store::Store::open(&account);
         drop(reading);
         let store = Arc::new(opened?);
+        if outbox::recover(&store).is_err() {
+            eprintln!("nimbra: could not queue the changes left on their way");
+        }
         let saved: Option<Saved> = store.load("meta");
         // The mail kept on this Mac, where the mailbox lists from; else (no
         // database, or a mailbox it does not keep) its record.
@@ -5100,9 +5316,9 @@ mod notification_tests {
 /// A change `start_step` was asked for while a selection was acted on (`gather`).
 pub(super) struct Gathered {
     client: Arc<mail::Client>,
-    account: String,
-    id: String,
-    change: mail::Change,
+    pub(super) account: String,
+    pub(super) id: String,
+    pub(super) change: mail::Change,
     removed: bool,
 }
 

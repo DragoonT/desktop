@@ -782,35 +782,6 @@ impl Nimbra {
         }
     }
 
-    /// Without room for the words it is only the dot, and the tooltip says the rest.
-    pub(super) fn offline_pill(&self, t: &Theme, words: bool) -> impl IntoElement {
-        div()
-            .id("offline")
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(dp(6.))
-            .px(dp(8.))
-            .py(dp(2.))
-            .rounded_full()
-            .bg(t.amber.opacity(0.14))
-            .border_1()
-            .border_color(t.amber.opacity(0.4))
-            .h(dp(22.))
-            .when(!words, |d| d.w(dp(22.)).justify_center())
-            .tooltip(tip(
-                t.dark,
-                if words {
-                    t!("sidebar-offline-detail")
-                } else {
-                    self.offline_label().into()
-                },
-                "",
-            ))
-            .child(div().size(dp(6.)).flex_none().rounded_full().bg(t.amber))
-            .when(words, |d| d.child(meta(self.offline_label(), t.text2)))
-    }
-
     /// Folds what is under a label (or the inbox's labels, `key`) away and back, after its
     /// name as after a section's title (remembered).
     fn fold_arrow(

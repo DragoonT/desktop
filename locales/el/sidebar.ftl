@@ -11,7 +11,11 @@ sidebar-check-mail = Έλεγχος για νέα μηνύματα
 
 sidebar-offline = Εκτός σύνδεσης
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Εκτός σύνδεσης · { $n } σε αναμονή
+sidebar-offline-waiting =
+    { $n ->
+        [one] Εκτός σύνδεσης · { $n } αλλαγή σε αναμονή
+       *[other] Εκτός σύνδεσης · { $n } αλλαγές σε αναμονή
+    }
 sidebar-offline-detail = Οι αλλαγές φυλάσσονται και στέλνονται μόλις επανέλθει η σύνδεση
 
 ## Search field

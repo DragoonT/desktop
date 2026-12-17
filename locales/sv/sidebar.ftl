@@ -11,7 +11,11 @@ sidebar-check-mail = Hämta ny post
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · { $n } väntar
+sidebar-offline-waiting =
+    { $n ->
+        [one] Offline · { $n } ändring väntar
+       *[other] Offline · { $n } ändringar väntar
+    }
 sidebar-offline-detail = Ändringar sparas och skickas när anslutningen är tillbaka
 
 ## Search field

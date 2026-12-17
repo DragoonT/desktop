@@ -102,6 +102,8 @@ pub(super) enum Menu {
     Email,
     /// Writing help: the composer's menu, the tones, or the languages (`ai_compose.rs`).
     Ai(super::ai_compose::AiPage),
+    /// Actions: the action queue, from the list header's pill (`queue.rs`).
+    Queue,
 }
 
 /// What an item of the signature menu does.
@@ -654,6 +656,10 @@ pub(super) struct MenuPopup {
     pub(super) active: Option<usize>,
     /// Labels and Move to, with labels: a search over them, as a tree.
     pub(super) picker: Option<Picker>,
+    /// Actions: the queue as it was last told (`Nimbra::queue_rows`). Kept here, not read
+    /// from the owner as it is drawn: a window of its own draws as it opens, while the
+    /// owner is still being changed.
+    pub(super) queue: Option<super::queue::Rows>,
     /// The keys, while it is open: ↑ and ↓ move, Return or Space picks, Esc closes. A
     /// pop-up never has the keyboard itself, so they are taken on their way to the window
     /// that has it, before its own keys (Esc would close the composer too).
@@ -1188,6 +1194,13 @@ pub(super) struct UndoToast {
     pub(super) sent: Option<SharedString>,
     /// A message of the composer's on its way: Send now skips the rest of its delay.
     pub(super) send_now: bool,
+    /// A bulk action's (`queue.rs`): it shows how far the action is, with Cancel while it
+    /// runs, in place of `label`.
+    pub(super) job: Option<u64>,
+    /// That action as it was last told (`queue::Toast`). Kept here, not read from the owner
+    /// as it is drawn: a window of its own draws as it opens, while the owner is still
+    /// being changed.
+    pub(super) queue: Option<super::queue::Toast>,
 }
 
 impl Render for UndoToast {
@@ -1200,6 +1213,10 @@ impl Render for UndoToast {
         // it has gone by itself). Not a message's, whose bar counts down to its sending.
         let closer = self.owner.clone();
         let closable = self.countdown.is_none();
+        // A bulk action's: how far it is, from the queue as it is now.
+        let queue = self.queue.clone();
+        let canceller = self.owner.clone();
+        let shows_undo = self.job.is_none() || self.can_undo;
         div()
             .size_full()
             .p(dp(MENU_MARGIN))
@@ -1232,14 +1249,56 @@ impl Render for UndoToast {
                             .gap(dp(12.))
                             .pl(dp(16.))
                             .pr(dp(6.))
+                            .children(queue.as_ref().map(|toast| toast.lead(&t)))
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w(dp(0.))
                                     .whitespace_nowrap()
                                     .overflow_hidden()
-                                    .child(self.sent.clone().unwrap_or_else(|| self.label.clone())),
+                                    .text_ellipsis()
+                                    .child(match &queue {
+                                        Some(toast) => SharedString::from(toast.text.clone()),
+                                        None => {
+                                            self.sent.clone().unwrap_or_else(|| self.label.clone())
+                                        }
+                                    }),
                             )
+                            // An action's: a rule, then Cancel while it runs.
+                            .when(
+                                queue
+                                    .as_ref()
+                                    .is_some_and(|toast| toast.cancel.is_some() || shows_undo),
+                                |d| {
+                                    d.child(
+                                        div().flex_none().w(dp(1.)).h(dp(16.)).bg(t.border_strong),
+                                    )
+                                },
+                            )
+                            .children(queue.as_ref().and_then(|toast| toast.cancel).map(|job| {
+                                button(&t, ButtonKind::Ghost, &t!("queue-cancel"), None)
+                                    .id("queue-toast-cancel")
+                                    .mr(dp(-10.))
+                                    .press_soft()
+                                    .text_color(t.text2)
+                                    .on_hover(|hovered, _, _| {
+                                        crate::popup::pointing_cursor(*hovered)
+                                    })
+                                    .on_click(move |_, _, cx| {
+                                        cx.stop_propagation();
+                                        let canceller = canceller.clone();
+                                        cx.defer(move |cx| {
+                                            canceller
+                                                .update(cx, |owner, cx| {
+                                                    owner.queue_press(
+                                                        super::queue::Press::Cancel(job),
+                                                        cx,
+                                                    )
+                                                })
+                                                .ok();
+                                        });
+                                    })
+                            }))
                             .when(self.send_now, |d| {
                                 let can_undo = self.can_undo;
                                 let owner = self.owner.clone();
@@ -1276,29 +1335,31 @@ impl Render for UndoToast {
                                 )
                             })
                             // Kept in place but hidden once Undo can't stop it, so the words don't move.
-                            .child({
-                                let can_undo = self.can_undo;
-                                button(
-                                    &t,
-                                    ButtonKind::Ghost,
-                                    &t!("actions-menu-undo"),
-                                    Some(&t!("actions-menu-undo-key")),
-                                )
-                                .id("undo")
-                                .press_soft()
-                                .when(!can_undo, |b| b.invisible())
-                                .on_hover(move |hovered, _, _| {
-                                    crate::popup::pointing_cursor(*hovered && can_undo)
+                            .when(shows_undo, |d| {
+                                d.child({
+                                    let can_undo = self.can_undo;
+                                    button(
+                                        &t,
+                                        ButtonKind::Ghost,
+                                        &t!("actions-menu-undo"),
+                                        Some(&t!("actions-menu-undo-key")),
+                                    )
+                                    .id("undo")
+                                    .press_soft()
+                                    .when(!can_undo, |b| b.invisible())
+                                    .on_hover(move |hovered, _, _| {
+                                        crate::popup::pointing_cursor(*hovered && can_undo)
+                                    })
+                                    .on_click(cx.listener(
+                                        move |_, _, _, cx| {
+                                            // Not a click on the pill as well.
+                                            cx.stop_propagation();
+                                            if can_undo {
+                                                owner.update(cx, |owner, cx| owner.undo(cx)).ok();
+                                            }
+                                        },
+                                    ))
                                 })
-                                .on_click(cx.listener(
-                                    move |_, _, _, cx| {
-                                        // Not a click on the pill as well.
-                                        cx.stop_propagation();
-                                        if can_undo {
-                                            owner.update(cx, |owner, cx| owner.undo(cx)).ok();
-                                        }
-                                    },
-                                ))
                             }),
                     )
                     // The countdown's bar: a track, and the time gone by filling it.
@@ -1326,6 +1387,32 @@ impl Render for UndoToast {
 }
 
 impl MenuPopup {
+    /// Actions, drawn from the app's queue as it is now (it is redrawn as the queue moves,
+    /// `toggle_menu`). A window of its own follows the card's height.
+    fn draw_queue(&self, t: &Theme, window: &mut Window) -> Div {
+        let Some(rows) = self.queue.clone() else {
+            return div();
+        };
+        if !self.inline {
+            let size = gpui::size(
+                to_screen(super::queue::QUEUE_WIDTH + 2. * MENU_MARGIN),
+                to_screen(rows.height() + 2. * MENU_MARGIN),
+            );
+            if window.bounds().size != size {
+                window.resize(size);
+            }
+        }
+        let weak = self.owner.clone();
+        let press = move |press: super::queue::Press, cx: &mut App| {
+            weak.update(cx, |this, cx| this.queue_press(press, cx)).ok();
+        };
+        div()
+            .size_full()
+            .p(dp(MENU_MARGIN))
+            .text_color(t.text)
+            .child(super::queue::queue_card(t, &rows, press))
+    }
+
     /// Closes the menu without choosing anything, and tells the owner so a click on the
     /// menu's own button closes it and does not reopen it straight away.
     pub(super) fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1570,6 +1657,9 @@ impl Render for MenuPopup {
         let t = Theme::of(self.dark);
         if !self.from.is_empty() {
             return self.draw_from(&t, cx).into_any_element();
+        }
+        if self.menu == Menu::Queue {
+            return self.draw_queue(&t, window).into_any_element();
         }
         let card = div()
             .flex()
@@ -1930,6 +2020,8 @@ impl Nimbra {
             }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
+            // Drawn from the queue (`queue.rs`).
+            Menu::Queue => Vec::new(),
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
             Menu::Ai(page) => {
                 self.ai_menu_window = Some(window.window_handle());
@@ -2233,7 +2325,9 @@ impl Nimbra {
             };
         // Addresses can be longer than the usual menu: From grows to fit its longest one,
         // so it keeps the same space on its right as on its left.
-        let width = if menu == Menu::From {
+        let width = if menu == Menu::Queue {
+            super::queue::QUEUE_WIDTH
+        } else if menu == Menu::From {
             let longest = from_rows
                 .iter()
                 .map(|row| match row {
@@ -2278,6 +2372,8 @@ impl Nimbra {
             (1 + tree.len().min(PICK_ROWS) + items.len() - rest) as f32 * MENU_ROW
                 + lines * 9.
                 + 14.
+        } else if menu == Menu::Queue {
+            self.queue_rows().height()
         } else if menu == Menu::From {
             let dividers = (0..from_rows.len())
                 .filter(|&i| divider_before(&from_rows, i))
@@ -2297,6 +2393,11 @@ impl Nimbra {
             Menu::Labels | Menu::MoveTo => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 4.),
                 None => (pane_left + 150., 50.),
+            },
+            // Under the list header's pill, from its left edge.
+            Menu::Queue => match anchored {
+                Some((left, bottom, _)) => (left, bottom + 6.),
+                None => (pane_left, 50.),
             },
             Menu::More => match anchored {
                 Some((_, bottom, right)) => (right - width, bottom + 4.),
@@ -2324,7 +2425,7 @@ impl Nimbra {
             ),
         };
         // A menu under its button stays inside the window, however narrow.
-        let left = if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More) {
+        let left = if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More | Menu::Queue) {
             left.min(from_screen(viewport.width) - width - 8.).max(8.)
         } else {
             left
@@ -2341,8 +2442,10 @@ impl Nimbra {
             ),
         );
         let owner = cx.weak_entity();
+        let owner_entity = cx.entity();
         let dark = self.dark;
         let display_id = crate::popup::display_of(window, cx);
+        let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
         // In the main window itself on Linux (`NOTICES_IN_WINDOW`): a pop-up window's round
         // corners showed the desktop's blur behind them, and a scaled screen put it apart
         // from what opened it.
@@ -2358,6 +2461,18 @@ impl Nimbra {
                         MENU_MARGIN,
                         MenuPopup::dismiss,
                     );
+                }
+                // Actions shows the queue as it moves: told after each change of the owner
+                // (never read from it as it is drawn, `queue`).
+                if menu == Menu::Queue {
+                    cx.observe(&owner_entity, |this: &mut MenuPopup, owner, cx| {
+                        let rows = owner.read(cx).queue_rows();
+                        if this.queue.as_ref() != Some(&rows) {
+                            this.queue = Some(rows);
+                            cx.notify();
+                        }
+                    })
+                    .detach();
                 }
                 let picker = picking.map(|(tree, rest, free)| {
                     let t = Theme::of(dark);
@@ -2389,6 +2504,7 @@ impl Nimbra {
                 MenuPopup {
                     inline,
                     picker,
+                    queue: queue_rows,
                     owner,
                     menu,
                     items,
@@ -2519,7 +2635,17 @@ impl Nimbra {
                     if shown != &view {
                         return false;
                     }
-                    let (x, y, w, h) = (*x, *y, *w, *h);
+                    let (x, y, w, mut h) = (*x, *y, *w, *h);
+                    // Actions grows and shrinks with the queue.
+                    if view.read(cx).menu == Menu::Queue {
+                        h = this.queue_rows().height();
+                        if let Some((_, bounds, _)) = &mut this.menu_inline
+                            && bounds.3 != h
+                        {
+                            bounds.3 = h;
+                            cx.notify();
+                        }
+                    }
                     if armed && pressed_outside(window, (x, y, w, h)) {
                         let menu = view.read(cx).menu;
                         this.menu_dismissed = Some((menu, std::time::Instant::now()));
@@ -2843,6 +2969,8 @@ impl Nimbra {
                     self.row_action(row, action, cx);
                 }
             }
+            // Actions has no items: its rows have buttons of their own.
+            (Menu::Queue, _) => {}
         }
     }
 
@@ -2995,17 +3123,91 @@ impl Nimbra {
         sending: Option<(u64, Duration)>,
         cx: &mut Context<Self>,
     ) {
+        // A bulk action this command began: the pill follows it.
+        if sending.is_none()
+            && let Some(job) = self.jobs.fresh.take()
+        {
+            self.open_undo(label.into(), None, Some(job), true, cx);
+            return;
+        }
+        self.open_undo(label.into(), sending, None, true, cx);
+        // An action this command begins after it shows in it (`toast_job`).
+        if sending.is_none() {
+            self.undo_free = true;
+            let this = cx.weak_entity();
+            cx.defer(move |cx| {
+                this.update(cx, |this, _| this.undo_free = false).ok();
+            });
+        }
+    }
+
+    /// A bulk action began (`begin_job`): the Undo pill this command offered, before or
+    /// after, shows its progress, with Cancel. Without one (read, star), a pill of its own,
+    /// without Undo, once the command is over.
+    pub(super) fn toast_job(&mut self, job: u64, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.undo_free) {
+            self.open_undo(SharedString::default(), None, Some(job), true, cx);
+            return;
+        }
+        self.jobs.fresh = Some(job);
+        let this = cx.weak_entity();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| {
+                if this.jobs.fresh == Some(job) {
+                    this.jobs.fresh = None;
+                    this.open_undo(SharedString::default(), None, Some(job), false, cx);
+                }
+            })
+            .ok();
+        });
+    }
+
+    /// The Undo pill, for `offer_undo_for`, or for a bulk action (`job`).
+    fn open_undo(
+        &mut self,
+        label: SharedString,
+        sending: Option<(u64, Duration)>,
+        job: Option<u64>,
+        can_undo: bool,
+        cx: &mut Context<Self>,
+    ) {
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
         // A message being sent stays until it is sent (`show_sent`); this is in case it
         // never says.
-        let shown = countdown.map_or(Duration::from_secs(6), |c| c + Duration::from_secs(60));
-        let label: SharedString = label.into();
+        // An action's stays while it runs, and a few seconds after (`keep_undo`).
+        let shown = match (countdown, job) {
+            (Some(c), _) => c + Duration::from_secs(60),
+            (None, Some(_)) => Duration::from_secs(15 * 60),
+            (None, None) => Duration::from_secs(6),
+        };
+        // An action's says the longest of what it will say: how far it is, and what it did.
+        let widest = match job.and_then(|job| self.jobs.get(job)) {
+            Some(job) => {
+                let title = super::queue::title(&job.kind);
+                let total = job.total();
+                let running = t!("queue-pill-one", title = title, done = total, total = total);
+                let done = super::queue::finished_line(&job.kind, total);
+                if running.len() > done.len() {
+                    running.to_string()
+                } else {
+                    done
+                }
+            }
+            None => label.to_string(),
+        };
         // Wide enough for the label, the Undo button and the padding; 300 at least.
-        // A message's has Send now beside Undo.
-        let buttons = if countdown.is_some() { 250. } else { 150. };
-        let width = (text_width(&label, 13., crate::theme::SANS, cx) + buttons)
+        // A message's has Send now beside Undo; an action's, Cancel and its icon.
+        let buttons = if job.is_some() {
+            // Its ring, a rule, Cancel, and Undo with its key.
+            320.
+        } else if countdown.is_some() {
+            250.
+        } else {
+            150.
+        };
+        let width = (text_width(&widest, 13., crate::theme::SANS, cx) + buttons)
             .clamp(300., 560.)
             .ceil();
         // Room for the bar under the label and the button.
@@ -3036,6 +3238,9 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
+        let toast = job
+            .and_then(|job| self.jobs.get(job))
+            .map(super::queue::Toast::of);
         // Keyboard focus stays in the main window, so ⌘Z still reaches it. Over a message
         // window it is a pop-up still: only the main window draws notices itself.
         let opened = open_notice(
@@ -3072,14 +3277,28 @@ impl Nimbra {
                         })
                         .detach();
                     }
+                    // Following the action as it moves: told after each change of the owner
+                    // (never read from it as it is drawn, `queue`).
+                    if let (Some(id), Some(owner)) = (job, owner.upgrade()) {
+                        cx.observe(&owner, move |this: &mut UndoToast, owner, cx| {
+                            let queue = owner.read(cx).jobs.get(id).map(super::queue::Toast::of);
+                            if queue.is_some() && this.queue != queue {
+                                this.queue = queue;
+                                cx.notify();
+                            }
+                        })
+                        .detach();
+                    }
                     UndoToast {
                         owner,
                         label,
                         dark,
                         countdown,
-                        can_undo: true,
+                        can_undo,
                         sent: None,
                         send_now: false,
+                        job,
+                        queue: toast,
                     }
                 })
             },
@@ -3092,14 +3311,33 @@ impl Nimbra {
         self.undo_sending = sending.map(|(serial, _)| serial);
         self.undo_gen += 1;
         let shown_gen = self.undo_gen;
+        // An action's goes a few seconds after it is over, not while it runs.
+        let shown = if job.is_some() {
+            Duration::from_secs(6)
+        } else {
+            shown
+        };
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(shown).await;
-            this.update(cx, |this, cx| {
-                if this.undo_gen == shown_gen {
+            loop {
+                cx.background_executor().timer(shown).await;
+                let over = this.update(cx, |this, cx| {
+                    if this.undo_gen != shown_gen {
+                        return true;
+                    }
+                    let going = job.and_then(|job| this.jobs.get(job)).is_some_and(|job| {
+                        job.ended
+                            .is_none_or(|at| at.elapsed() < Duration::from_secs(6))
+                    });
+                    if going {
+                        return false;
+                    }
                     this.close_undo(cx);
+                    true
+                });
+                if !matches!(over, Ok(false)) {
+                    break;
                 }
-            })
-            .ok();
+            }
         })
         .detach();
     }
@@ -3442,7 +3680,8 @@ impl Nimbra {
             | Menu::Email
             | Menu::Ai(_)
             | Menu::Mailbox(_)
-            | Menu::Hidden(_) => {
+            | Menu::Hidden(_)
+            | Menu::Queue => {
                 return None;
             }
             Menu::Labels => panel
