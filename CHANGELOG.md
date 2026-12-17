@@ -11,6 +11,7 @@
 - **Quitting on Linux no longer ends in a crash.** On Wayland, closing Nimbra after opening an email ended with WebKit aborting the app as it exited, so the desktop reported a crash (and kept a core dump) on almost every quit. Nothing was lost, since the app had already finished, but the crash reports were real. Nimbra now quits cleanly.
 - **Move to and Labels follow One color sidebar icons.** With Settings › Appearance › Sidebar icons set to One color, the Move to and Labels menus still showed every label in its own color. They now match the sidebar. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Bigger and smaller text work from the menu and the keyboard.** View › Bigger Text, Smaller Text and Default Text Size, and ⌘+, ⌘− and ⌘0, did nothing while the main window was in front. They now change the size of your emails' text, as the Aa button does.
+- **Settings stays in front when you open a list on Windows.** Opening a list in Settings, such as Language, brought Nimbra's main window up over Settings, leaving the list floating on its own. Settings now stays where it was, with the list over it.
 
 ## [0.1.70] - 2026-12-17
 
