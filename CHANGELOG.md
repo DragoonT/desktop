@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.70] - 2026-12-17
 
 ### New
 - **Scroll bars, if you want them.** Settings › Appearance › Show scroll bars puts a thin bar beside the message list, the conversation, the sidebar and Settings whenever they scroll, so you can see where you are. Drag it, or click along it to jump there. Off unless you turn it on.
