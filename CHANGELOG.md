@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.71] - 2026-12-17
 
 ### New
 - **Assistants can attach files to drafts.** Through Nimbra's MCP server, `create_draft` and `update_draft` now attach files from the same account's mail, small text files the assistant writes (plain data such as `.csv`, `.md` or `.ics`, up to 1 MB), and files from your computer where you allow it. Settings › Assistants MCP › Files on this Mac lets assistants take files from one folder you choose, or any file (with a warning), and is off until you choose. Hidden files and what the system and apps keep for themselves are never attached, and the send sheet lists every file before anything goes out.
