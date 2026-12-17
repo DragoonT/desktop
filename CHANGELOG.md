@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [0.1.69] - 2026-12-17
+## [Unreleased]
 
 ### New
 - **Make your signature by asking for it.** With writing help on, the sparkles in Settings › Composing › Signatures turns the signature's box into a chat: say what you want ("name and title on the left, phone and website on the right, violet accent") and the signature comes in as it will be sent. Ask again to change it, or Undo to go back. Signatures are made to show the same in Outlook, Gmail and Apple Mail, in light and dark, and are cleaned like a pasted one, so nothing in them can run or track who reads them.
