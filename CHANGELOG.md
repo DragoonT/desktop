@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [0.1.72] - 2026-12-18
+## [Unreleased]
 
 ### New
 - **A logo in your signature, from your computer.** In Settings › Composing, Add picture under a signature takes a PNG, JPEG, GIF or WebP and puts it beside your name and details, or above them, in a small, medium or large size. It goes inside every message, so it shows without an attachment and without loading anything from a server, and Nimbra makes it light (100 KB at most) and leaves out what the file carried besides the picture, such as where a photo was taken. Drafts keep it, and backups carry it to your other computers.
