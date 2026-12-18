@@ -1306,6 +1306,9 @@ pub struct Nimbra {
     /// Threads snoozed from a mailbox that keeps listing them (All Mail, Starred, a label,
     /// search results): what Undo puts back, as `Z` would for a row taken out.
     undo_in_place: Option<Vec<threads::InPlace>>,
+    /// A message deleted alone from its conversation (its own ⋯), for Undo: the thread
+    /// and the message's key.
+    undo_message: Option<(ThreadKey, String)>,
     /// A label dropped in another (`drag_labels`): where Undo puts it back.
     undo_nested: Option<drag_labels::Nested>,
     /// The label being dragged in the sidebar, for its rows to show where it would go.
@@ -1404,8 +1407,15 @@ pub struct Nimbra {
     revealing: Vec<&'static str>,
     /// What each item of the open ⋯ menu does, in order.
     more_actions: Vec<menus::MoreAction>,
+    /// What a message's own ⋯ menu offered, in order, when it opened (`message_menu`).
+    message_actions: Vec<menus::MessageAction>,
+    /// The message (by its place in the reader) the next writing help card is about, when
+    /// asked from its own ⋯; `None` for the whole conversation (`open_ai_card`).
+    ai_message: Option<usize>,
     /// The window the ⋯ menu was last opened in (the main one or a message's own).
     more_from: Option<gpui::AnyWindowHandle>,
+    /// Whether the message window ⋯ opened in shows the email's own design.
+    pub(super) more_original: Option<bool>,
     /// What the open menu, the snooze panel and the label sheet were opened for. A refresh
     /// can move or remove rows under each, so they check before acting (see `still_meant`).
     menu_for: Option<MeantFor>,
@@ -2050,6 +2060,7 @@ impl Nimbra {
             waking: HashSet::new(),
             wake_failures: HashMap::new(),
             undo_in_place: None,
+            undo_message: None,
             undo_nested: None,
             dragged_label: None,
             nest_holding: Default::default(),
@@ -2161,7 +2172,10 @@ impl Nimbra {
             menu_at: (0., 0.),
             row_actions: Vec::new(),
             more_actions: Vec::new(),
+            message_actions: Vec::new(),
+            ai_message: None,
             more_from: None,
+            more_original: None,
             revealing: Vec::new(),
             address_room: Default::default(),
             menu_for: None,
@@ -4878,6 +4892,7 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
+                this.ai_message = None;
                 this.ai_summarize(Some(window.window_handle()), cx)
             }))
             .on_action(cx.listener(|this, _: &AiTranslateMessage, window, cx| {

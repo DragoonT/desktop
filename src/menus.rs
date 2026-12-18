@@ -9,21 +9,36 @@ pub(super) enum MoreAction {
     ToggleOriginal,
     /// Hide or show the conversation's images in the reader (`flip_open_images`).
     ToggleImages,
-    /// Mark as read or unread, whichever the thread is not (`toggle_unread`).
-    ToggleRead,
     /// The Snooze menu with "Only if nobody replies" on (`open_remind_menu`).
     Remind,
     /// The whole conversation (a single message with its full headers).
     Print,
-    PrintMessage,
-    /// The message as it arrived, attached to a new one (`ComposeKind::ForwardAsAttachment`).
-    ForwardAsAttachment,
     OpenInGmail,
     Spam,
-    Block,
-    /// Writing help's summary and translation of the conversation (`ai_ui`).
+    /// Writing help's summary and translation of the whole conversation (`ai_ui`).
     AiSummarize,
     AiTranslate,
+}
+
+/// What a message's own ⋯ menu (in its header, beside Reply) can do, to that message.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum MessageAction {
+    /// To Trash, the rest of the conversation staying (`delete_message`).
+    Delete,
+    /// A message deleted alone, back among the others (`restore_message`).
+    Restore,
+    /// It and every later one unread, then back to the list (`mark_unread_from`).
+    MarkUnreadFromHere,
+    /// Its sender, by name (`toggle_block_from`); unblocks one whose thread is in Blocked.
+    Block,
+    /// The emails' text size (`text_size.rs`), from under the ⋯.
+    TextSize,
+    /// Writing help's summary and translation of this message alone (`ai_ui`).
+    AiSummarize,
+    AiTranslate,
+    /// The message as it arrived, attached to a new one (`ComposeKind::ForwardAsAttachment`).
+    ForwardAsAttachment,
+    Print,
 }
 
 /// What a row's right-click menu can do.
@@ -104,6 +119,9 @@ pub(super) enum Menu {
     Ai(super::ai_compose::AiPage),
     /// Actions: the action queue, from the list header's pill (`queue.rs`).
     Queue,
+    /// A message's own ⋯ in the reader, by its place there (0 the latest, k + 1 is
+    /// `earlier[k]`).
+    Message(usize),
 }
 
 /// What an item of the signature menu does.
@@ -1907,7 +1925,12 @@ impl Nimbra {
     /// overlap the email without moving or hiding it.
     pub(super) fn toggle_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
         // A scheduled message has no labels or folder to change.
-        if self.in_scheduled() && matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More) {
+        if self.in_scheduled()
+            && matches!(
+                menu,
+                Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_)
+            )
+        {
             return;
         }
         let just_dismissed = self.menu_dismissed.take().is_some_and(|(closed, at)| {
@@ -1917,12 +1940,19 @@ impl Nimbra {
         if just_dismissed {
             return;
         }
-        if menu == Menu::More {
+        if matches!(menu, Menu::More | Menu::Message(_)) {
             self.more_from = Some(window.window_handle());
+            // A message window shows its own design or the reader on its own: it says
+            // which (`MessageWindow::on_thread`), from inside its own update.
+            if window.root::<MessageWindow>().flatten().is_none() {
+                self.more_original = None;
+            }
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
-            Menu::Labels | Menu::MoveTo | Menu::More => Some(self.meant_for(&self.targets())),
+            Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) => {
+                Some(self.meant_for(&self.targets()))
+            }
             _ => None,
         };
         // The labels of the threads' own account (in every account's mailboxes, maybe not
@@ -2161,6 +2191,13 @@ impl Nimbra {
             Menu::More => {
                 let menu = self.more_menu();
                 self.more_actions = menu.iter().map(|(action, _, _)| *action).collect();
+                menu.into_iter()
+                    .map(|(_, icon, label)| (icon, label, t.text2))
+                    .collect()
+            }
+            Menu::Message(index) => {
+                let menu = self.message_menu(index);
+                self.message_actions = menu.iter().map(|(action, _, _)| *action).collect();
                 menu.into_iter()
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
@@ -2408,7 +2445,7 @@ impl Nimbra {
                 Some((left, bottom, _)) => (left, bottom + 6.),
                 None => (pane_left, 50.),
             },
-            Menu::More => match anchored {
+            Menu::More | Menu::Message(_) => match anchored {
                 Some((_, bottom, right)) => (right - width, bottom + 4.),
                 None => (from_screen(viewport.width) - 20. - width, 50.),
             },
@@ -2434,7 +2471,10 @@ impl Nimbra {
             ),
         };
         // A menu under its button stays inside the window, however narrow.
-        let left = if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More | Menu::Queue) {
+        let left = if matches!(
+            menu,
+            Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) | Menu::Queue
+        ) {
             left.min(from_screen(viewport.width) - width - 8.).max(8.)
         } else {
             left
@@ -2724,8 +2764,10 @@ impl Nimbra {
         let demo = self.is_demo();
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
-            let unread = self.targets().iter().all(|i| self.mails[*i].unread);
-            let mut items = vec![read_item(unread), remind_item()];
+            let mut items = Vec::new();
+            if self.targets().iter().all(|i| self.sent_last(*i)) {
+                items.push(remind_item());
+            }
             if !demo && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
@@ -2737,7 +2779,7 @@ impl Nimbra {
         // First, where there is an original to show (not a draft, not plain text): the
         // switch between the email's own design and the reader.
         if html && !draft {
-            let label = if self.original {
+            let label = if self.more_original.unwrap_or(self.original) {
                 t!("actions-menu-reader-view")
             } else {
                 t!("actions-menu-original")
@@ -2757,7 +2799,7 @@ impl Nimbra {
             items.push((MoreAction::ToggleImages, "image", label));
         }
         // Writing help on the conversation, where it has been fetched (not a draft's).
-        // Only while it's on: off, nothing of it shows.
+        // Only while it's on: off, nothing of it shows. Translate is each message's own.
         if !draft
             && crate::ai::settings::load().ready()
             && self.mails.get(self.selected).is_some_and(|m| m.loaded)
@@ -2766,59 +2808,154 @@ impl Nimbra {
             items.push((
                 MoreAction::AiTranslate,
                 "languages",
-                t!("ai-menu-translate-to"),
+                t!("actions-menu-translate"),
             ));
         }
-        // As the thread is now: read on opening, or still unread (Settings › Mark as read).
-        items.push(read_item(
-            self.mails.get(self.selected).is_some_and(|m| m.unread),
-        ));
-        // Forward's other way, which the toolbar has no room for (not a draft's).
-        if !draft {
+        // Snooze is on the toolbar; the reminder is here, for a conversation waiting on an
+        // answer to your own message (not a draft's).
+        if !draft && self.sent_last(self.selected) {
             items.push(remind_item());
-            items.push((
-                MoreAction::ForwardAsAttachment,
-                "forward",
-                t!("actions-menu-forward-attachment"),
-            ));
         }
-        // A conversation prints whole or only the message being read; a lone message just
-        // prints.
+        // The whole conversation; each message prints alone from its own ⋯.
         let conversation = self
             .mails
             .get(self.selected)
             .is_some_and(|m| !m.earlier.is_empty());
-        if conversation {
-            items.push((
-                MoreAction::Print,
-                "printer",
-                t!("actions-menu-print-conversation"),
-            ));
-            items.push((
-                MoreAction::PrintMessage,
-                "printer",
-                t!("actions-menu-print-message"),
-            ));
+        let print = if conversation {
+            t!("actions-menu-print-conversation")
         } else {
-            items.push((MoreAction::Print, "printer", t!("actions-menu-print")));
+            t!("actions-menu-print")
+        };
+        items.push((MoreAction::Print, "printer", print));
+        if !demo && self.gmail_at(self.selected) {
+            items.push((
+                MoreAction::OpenInGmail,
+                "link",
+                t!("actions-menu-open-in-gmail"),
+            ));
         }
-        if !demo {
-            if self.gmail_at(self.selected) {
-                items.push((
-                    MoreAction::OpenInGmail,
-                    "link",
-                    t!("actions-menu-open-in-gmail"),
-                ));
-            }
+        // Last, as it takes the conversation away. Not in Spam, where the reader's own
+        // banner says Not spam.
+        if !demo && self.mailbox.base() != View::Spam {
             items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
-            let block = if self.sender_blocked(self.selected) {
-                t!("actions-menu-unblock-sender")
-            } else {
-                t!("actions-menu-block-sender")
-            };
-            items.push((MoreAction::Block, "user-round-x", block));
         }
         items
+    }
+
+    /// A message's own ⋯ menu's items, in order (`at` its place in the reader).
+    pub(super) fn message_menu(
+        &self,
+        at: usize,
+    ) -> Vec<(MessageAction, &'static str, SharedString)> {
+        let demo = self.is_demo();
+        let Some(mail) = self.mails.get(self.selected) else {
+            return Vec::new();
+        };
+        let Some(header) = self.message_header_at(at) else {
+            return Vec::new();
+        };
+        let draft = self.mailbox.base() == View::Drafts && !demo;
+        let mut items = Vec::new();
+        // What keeps or passes it on first, then how it reads, then what removes it last,
+        // away from the harmless ones.
+        if !draft {
+            items.push((
+                MessageAction::MarkUnreadFromHere,
+                "mail-dot",
+                t!("actions-menu-mark-unread-from-here"),
+            ));
+            items.push((
+                MessageAction::ForwardAsAttachment,
+                "forward",
+                t!("actions-menu-forward-attachment"),
+            ));
+        }
+        if !draft && crate::ai::settings::load().ready() && mail.loaded {
+            items.push((
+                MessageAction::AiSummarize,
+                "sparkles",
+                t!("ai-menu-summarize"),
+            ));
+            items.push((
+                MessageAction::AiTranslate,
+                "languages",
+                t!("actions-menu-translate"),
+            ));
+        }
+        items.push((
+            MessageAction::TextSize,
+            "text-size",
+            t!("reading-text-size"),
+        ));
+        items.push((MessageAction::Print, "printer", t!("actions-menu-print")));
+        // Someone else's: no blocking yourself.
+        let address = header.from.address.trim().to_lowercase();
+        if !demo && mail::is_address(&address) && !self.shown_owns(&address) {
+            let name = short(header.from.label(), 32);
+            let blocked = self.sender_blocked(self.selected)
+                && mail
+                    .header
+                    .from
+                    .address
+                    .trim()
+                    .eq_ignore_ascii_case(&address);
+            let label = if blocked {
+                t!("actions-menu-unblock-name", name = name)
+            } else {
+                t!("actions-menu-block-name", name = name)
+            };
+            items.push((MessageAction::Block, "user-round-x", label));
+        }
+        // Last. With others beside it, this one alone, out of a bin (there the conversation
+        // goes, as the toolbar's Delete); a lone message is its conversation.
+        let in_bin = matches!(self.mailbox.base(), View::Trash | View::Spam);
+        if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
+            // One deleted alone, shown with the others ("Show"): back among them.
+            items.push((
+                MessageAction::Restore,
+                "reload",
+                t!("actions-menu-restore-message"),
+            ));
+        } else if !draft && (mail.earlier.is_empty() || !in_bin) {
+            items.push((
+                MessageAction::Delete,
+                "trash",
+                t!("actions-menu-delete-message"),
+            ));
+        }
+        items
+    }
+
+    /// Whether the latest message of the thread in that row is your own: a reply to it is
+    /// what a reminder waits for.
+    pub(super) fn sent_last(&self, row: usize) -> bool {
+        self.mails.get(row).is_some_and(|mail| {
+            let from = mail.header.from.address.trim();
+            let account = self.account_of(mail);
+            !from.is_empty()
+                && (from.eq_ignore_ascii_case(account)
+                    || self.account_ref(account).is_some_and(|a| a.owns(from)))
+        })
+    }
+
+    /// Runs `act` in the window the ⋯ menu was opened from (the main one or a message
+    /// window), once the menu has closed: for what places something under the reader.
+    fn in_menu_host(
+        &mut self,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        let Some(handle) = self.more_from else {
+            return;
+        };
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            handle
+                .update(cx, |_, window, cx| {
+                    this.update(cx, |this, cx| act(this, window, cx))
+                })
+                .ok();
+        });
     }
 
     fn menu_choice(&mut self, menu: Menu, index: usize, cx: &mut Context<Self>) {
@@ -2828,7 +2965,10 @@ impl Nimbra {
         // Whatever a menu shows may have moved or gone while it was open (new mail, a label
         // made elsewhere): nothing here trusts a position from when it opened.
         let meant = self.menu_for.clone();
-        if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::More) && !self.still_meant(&meant, cx)
+        if matches!(
+            menu,
+            Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_)
+        ) && !self.still_meant(&meant, cx)
         {
             return;
         }
@@ -2910,24 +3050,64 @@ impl Nimbra {
                 }
             }
             (Menu::More, index) => match self.more_actions.get(index).copied() {
-                Some(MoreAction::ToggleOriginal) => self.toggle_original(cx),
+                Some(MoreAction::ToggleOriginal) => {
+                    match self.more_from.and_then(|h| h.downcast::<MessageWindow>()) {
+                        Some(host) => cx.defer(move |cx| {
+                            host.update(cx, |host, _, cx| {
+                                host.original = !host.original;
+                                cx.notify();
+                            })
+                            .ok();
+                        }),
+                        None => self.toggle_original(cx),
+                    }
+                }
                 Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
-                Some(MoreAction::ToggleRead) => self.toggle_unread(cx),
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
                 }
-                Some(MoreAction::PrintMessage) => {
-                    self.print_selected(crate::print::Scope::Message, cx)
-                }
-                Some(MoreAction::ForwardAsAttachment) => {
-                    self.open_compose(ComposeKind::ForwardAsAttachment, cx)
-                }
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),
-                Some(MoreAction::Block) => self.toggle_block(cx),
-                Some(MoreAction::AiSummarize) => self.ai_summarize(self.more_from, cx),
-                Some(MoreAction::AiTranslate) => self.ai_translate_menu_from_more(cx),
+                Some(MoreAction::AiSummarize) => {
+                    self.ai_message = None;
+                    self.ai_summarize(self.more_from, cx)
+                }
+                Some(MoreAction::AiTranslate) => {
+                    self.ai_message = None;
+                    self.in_menu_host(cx, |this, window, cx| {
+                        this.ai_translate_menu_under(Some(Menu::More), window, cx)
+                    })
+                }
+                None => {}
+            },
+            (Menu::Message(at), index) => match self.message_actions.get(index).copied() {
+                Some(MessageAction::Delete) => self.delete_message(at, cx),
+                Some(MessageAction::Restore) => self.restore_message(at, cx),
+                Some(MessageAction::MarkUnreadFromHere) => self.mark_unread_from(at, cx),
+                Some(MessageAction::Block) => {
+                    let from = self.message_header_at(at).map(|h| h.from);
+                    self.toggle_block_from(from, cx)
+                }
+                Some(MessageAction::TextSize) => self.in_menu_host(cx, move |this, window, cx| {
+                    this.toggle_text_size(at, window, cx)
+                }),
+                Some(MessageAction::AiSummarize) => {
+                    self.ai_message = Some(at);
+                    self.ai_summarize(self.more_from, cx)
+                }
+                Some(MessageAction::AiTranslate) => {
+                    self.ai_message = Some(at);
+                    self.in_menu_host(cx, move |this, window, cx| {
+                        this.ai_translate_menu_under(Some(Menu::Message(at)), window, cx)
+                    })
+                }
+                Some(MessageAction::ForwardAsAttachment) => {
+                    self.forward_message_as_attachment(at, cx)
+                }
+                Some(MessageAction::Print) => {
+                    self.print_chosen(crate::print::Scope::Message, Some(at), cx)
+                }
                 None => {}
             },
             // The same list the menu showed (`toggle_menu`).
@@ -3190,6 +3370,8 @@ impl Nimbra {
         can_undo: bool,
         cx: &mut Context<Self>,
     ) {
+        // A new pill is for what it says: a message deleted before it is not undone.
+        self.undo_message = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
@@ -3738,6 +3920,19 @@ impl Nimbra {
                             ))
                         }),
                 ),
+            Menu::Message(at) => {
+                panel
+                    .right(dp(20.))
+                    .children(self.message_menu(at).into_iter().enumerate().map(
+                        |(index, (_, icon, label))| {
+                            item(index, icon, label, t.text2).on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.menu_choice(Menu::Message(at), index, cx)
+                                },
+                            ))
+                        },
+                    ))
+            }
             Menu::More => {
                 panel
                     .right(dp(20.))
@@ -3784,23 +3979,6 @@ fn remind_item() -> (MoreAction, &'static str, SharedString) {
         "bell",
         t!("actions-menu-remind-if-no-reply"),
     )
-}
-
-/// The ⋯ menu's read item: Mark as read for unread mail, else Mark as unread.
-fn read_item(unread: bool) -> (MoreAction, &'static str, SharedString) {
-    if unread {
-        (
-            MoreAction::ToggleRead,
-            "mail-open",
-            t!("actions-menu-mark-read"),
-        )
-    } else {
-        (
-            MoreAction::ToggleRead,
-            "mail-dot",
-            t!("actions-menu-mark-unread"),
-        )
-    }
 }
 
 /// A signature's name as shown: one without a name still has something to click.

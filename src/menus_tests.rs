@@ -93,16 +93,50 @@ fn a_rows_menu_finds_the_mail_with_its_subject() {
     assert_eq!(query, "subject:Subject subject:w1");
 }
 
+/// The item of an open menu at the place `find` gives, chosen (as a click on it does).
+fn choose(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+    menu: Menu,
+    find: impl Fn(&Nimbra) -> Option<usize>,
+) {
+    let index = nimbra
+        .read_with(cx, |n, _| find(n))
+        .expect("the menu offers it");
+    nimbra.update(cx, |n, cx| n.menu_choice(menu, index, cx));
+    cx.run_until_parked();
+}
+
 #[test]
-fn the_toolbars_more_menu_marks_the_open_thread_unread() {
+fn a_messages_own_menu_marks_it_unread_and_goes_back_to_the_list() {
     let work = server_with("me@work.example", "w1");
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
-    let menu = toolbar(&nimbra, cx, Menu::More);
-    // Its first item, for a thread already read.
-    keys(menu, cx, "down enter");
+    toolbar(&nimbra, cx, Menu::Message(0));
+    choose(&nimbra, cx, Menu::Message(0), |n| {
+        let wanted = MessageAction::MarkUnreadFromHere;
+        n.message_actions.iter().position(|a| *a == wanted)
+    });
+    // A conversation of one message: the thread itself, as Mark as unread.
     assert_eq!(asked_of(&work, "w1"), ["MarkUnread"]);
     assert_eq!(rows(&nimbra, cx), ["w1*"]);
+}
+
+#[test]
+fn a_lone_messages_delete_trashes_its_conversation() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    toolbar(&nimbra, cx, Menu::Message(0));
+    // Last in the menu, after Block.
+    let last = nimbra.read_with(cx, |n, _| n.message_actions.last().copied());
+    assert!(last == Some(MessageAction::Delete));
+    choose(&nimbra, cx, Menu::Message(0), |n| {
+        n.message_actions
+            .iter()
+            .position(|a| *a == MessageAction::Delete)
+    });
+    assert_eq!(asked_of(&work, "w1"), ["Trash"]);
 }
 
 #[test]
@@ -157,9 +191,10 @@ fn the_more_menu_reports_every_picked_thread_as_spam() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     pick(&nimbra, cx, &[0, 2]);
-    let menu = toolbar(&nimbra, cx, Menu::More);
-    // Its last item, with several picked.
-    keys(menu, cx, "up enter");
+    toolbar(&nimbra, cx, Menu::More);
+    choose(&nimbra, cx, Menu::More, |n| {
+        n.more_actions.iter().position(|a| *a == MoreAction::Spam)
+    });
     assert_eq!(asked_of(&fake, "t1"), ["Spam"]);
     assert_eq!(asked_of(&fake, "t3"), ["Spam"]);
     assert_eq!(fake.labels_of("t3"), ["SPAM"]);

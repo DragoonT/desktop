@@ -1113,6 +1113,17 @@ impl Nimbra {
     /// original view, the reader's text otherwise. A thread of one message prints it with
     /// its full headers either way.
     pub(super) fn print_selected(&mut self, scope: print::Scope, cx: &mut Context<Self>) {
+        self.print_chosen(scope, None, cx)
+    }
+
+    /// `print_selected`, where a message alone is the one at `at` (its place in the reader:
+    /// 0 the latest, k + 1 is `earlier[k]`) when given, else the latest.
+    pub(super) fn print_chosen(
+        &mut self,
+        scope: print::Scope,
+        at: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(mail) = self
             .mails
             .get(self.selected)
@@ -1130,7 +1141,7 @@ impl Nimbra {
         let chosen: Vec<usize> = match scope {
             // Oldest first: `earlier` is newest first, and the latest ends it.
             print::Scope::Conversation if count > 1 => (1..count).rev().chain([0]).collect(),
-            _ => vec![0],
+            _ => vec![at.filter(|&k| k < count).unwrap_or(0)],
         };
         let scope = if chosen.len() > 1 {
             print::Scope::Conversation
@@ -2239,9 +2250,11 @@ impl Nimbra {
         files: Attached,
         when: &str,
         turn: f32,
+        chip: Option<Div>,
     ) -> Div {
         // As the list's rows: the mail text size is for the emails' own text.
         let row_text = super::list::RowText::of(crate::settings::TextSize::Default);
+        let chip_shown = chip.is_some();
         div()
             .flex()
             .items_center()
@@ -2260,6 +2273,7 @@ impl Nimbra {
                     .text_color(t.text2)
                     .child(name.to_string()),
             )
+            .children(chip.map(|chip| chip.ml(dp(-4.))))
             .child(
                 div()
                     .flex_1()
@@ -2278,7 +2292,8 @@ impl Nimbra {
                                 files.glyphs() * (MESSAGE_CLIP + ATTACHED_GAP) - ATTACHED_GAP + 12.
                             } else {
                                 0.
-                            };
+                            }
+                            + if chip_shown { 80. } else { 0. };
                         ((column - 160. - taken) / (7. * scale)).clamp(8., 110.) as usize
                     })),
             )
@@ -2302,8 +2317,8 @@ impl Nimbra {
         }
     }
 
-    /// Done and Snooze, the reading toolbar's first actions (as words unless `narrow`), for
-    /// the open thread or the picked ones.
+    /// Done, Delete and Snooze (as words unless `narrow`): the reading toolbar's first
+    /// actions, for the open thread or the picked ones.
     pub(super) fn first_actions(
         &self,
         d: Div,
@@ -2330,6 +2345,27 @@ impl Nimbra {
                 }))
                 .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
         )
+        .child({
+            // In Drafts it deletes the draft itself (`sync`). Message keys: the hover hints
+            // know a button by its key (`set_hint`).
+            let trash = if self.mailbox.base() == View::Drafts {
+                "reading-discard-draft"
+            } else {
+                "reading-move-to-trash"
+            };
+            action_button(t, "trash", &t!("reading-delete"), !narrow)
+                .id("trash")
+                .press(t)
+                .tooltip(tip(
+                    t.dark,
+                    crate::i18n::lookup(trash, None),
+                    crate::shortcuts::label("trash"),
+                ))
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    this.set_hint(*hovered, trash, crate::shortcuts::label("trash"), cx)
+                }))
+                .on_click(cx.listener(|this, _, _, cx| this.trash(cx)))
+        })
         .child({
             // Where the Snooze menu drops from, also when opened with H.
             let anchor = self.snooze_anchor.clone();
@@ -2369,9 +2405,9 @@ impl Nimbra {
         })
     }
 
-    /// Star (lit when `starred`), Label, Move to, Trash and More: the reading toolbar's
-    /// icons on its right, for the open thread or the picked ones. No Label where they are
-    /// in folders.
+    /// Mark as read or unread, Star (lit when `starred`), Label, Move to and More: the
+    /// reading toolbar's icons on its right, for the open thread or the picked ones. No
+    /// Label where they are in folders.
     pub(super) fn last_actions(
         &self,
         d: Div,
@@ -2379,19 +2415,46 @@ impl Nimbra {
         starred: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        // In Drafts it deletes the draft itself (`sync`).
         // Message keys: the hover hints know a button by its key (`set_hint`).
-        let trash = if self.mailbox.base() == View::Drafts {
-            "reading-discard-draft"
+        // Mark as unread for what is read (an open conversation, nearly always), else Mark as
+        // read; for several, as `toggle_unread` does to them.
+        let unread = if self.picked.len() >= 2 {
+            self.targets().iter().all(|i| self.mails[*i].unread)
         } else {
-            "reading-move-to-trash"
+            self.mails.get(self.selected).is_some_and(|m| m.unread)
+        };
+        let (read_icon, read_key) = if unread {
+            ("mail-open", "actions-menu-mark-read")
+        } else {
+            ("mail-dot", "actions-menu-mark-unread")
         };
         let star = if starred {
             "reading-remove-star"
         } else {
             "reading-star"
         };
-        d.child(
+        d.when(!self.in_scheduled(), |d| {
+            d.child(
+                icon_button(t, read_icon)
+                    .id("toggle-read")
+                    .press(t)
+                    .tooltip(tip(
+                        t.dark,
+                        crate::i18n::lookup(read_key, None),
+                        crate::shortcuts::label("mark-unread"),
+                    ))
+                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                        this.set_hint(
+                            *hovered,
+                            read_key,
+                            crate::shortcuts::label("mark-unread"),
+                            cx,
+                        )
+                    }))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_unread(cx))),
+            )
+        })
+        .child(
             icon_button(t, if starred { "star-fill" } else { "star" })
                 .id("star")
                 .press(t)
@@ -2447,20 +2510,6 @@ impl Nimbra {
                 ),
         )
         .child(
-            icon_button(t, "trash")
-                .id("trash")
-                .press(t)
-                .tooltip(tip(
-                    t.dark,
-                    crate::i18n::lookup(trash, None),
-                    crate::shortcuts::label("trash"),
-                ))
-                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                    this.set_hint(*hovered, trash, crate::shortcuts::label("trash"), cx)
-                }))
-                .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
-        )
-        .child(
             icon_button(t, "more")
                 .id("more")
                 .relative()
@@ -2482,10 +2531,10 @@ impl Nimbra {
         // The subject is broken into lines by hand (see `balance_title`), for the width the
         // reader gives it.
         let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width)) - self.pane_left();
-        // Reply is the one answer with its word (a narrow pane keeps every action but drops
-        // their words); Reply all and Forward are icons beside it. A narrow pane also drops
-        // the previous and next arrows (the list, J and K do that too). Show original is in
-        // More actions (and V).
+        // Done, Delete and Snooze have their words (a narrow pane keeps every action but
+        // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
+        // pane also drops the previous and next arrows (the list, J and K do that too). Show
+        // original is in More actions (and V).
         let narrow =
             pane_w < worded_toolbar(self.mailbox.base() == View::Drafts && !self.is_demo(), cx);
         let visible = self.visible();
@@ -2582,7 +2631,7 @@ impl Nimbra {
                     .into_any_element(),
             );
             // The writing help's card takes the Brief's place while it shows.
-            if !self.ai_card_shows(m, None) && !m.brief.is_empty() {
+            if !self.ai_thread_card_shows(m, None) && !m.brief.is_empty() {
                 under.push(self.brief(t, m).into_any_element());
             }
         }
@@ -2696,69 +2745,6 @@ impl Nimbra {
                         })
                         .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
                         .map(|d| self.first_actions(d, t, narrow, cx))
-                        .child(
-                            action_button(t, "reply", &t!("reading-reply"), !narrow)
-                                .id("reply")
-                                .press(t)
-                                .tooltip(tip(
-                                    t.dark,
-                                    t!("reading-reply"),
-                                    crate::shortcuts::label("reply"),
-                                ))
-                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                    this.set_hint(
-                                        *hovered,
-                                        "reading-reply",
-                                        crate::shortcuts::label("reply"),
-                                        cx,
-                                    )
-                                }))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_compose(ComposeKind::Reply, cx)
-                                })),
-                        )
-                        .child(
-                            action_button(t, "reply-all", &t!("reading-reply-all"), false)
-                                .id("reply-all")
-                                .press(t)
-                                .tooltip(tip(
-                                    t.dark,
-                                    t!("reading-reply-all"),
-                                    crate::shortcuts::label("reply-all"),
-                                ))
-                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                    this.set_hint(
-                                        *hovered,
-                                        "reading-reply-all",
-                                        crate::shortcuts::label("reply-all"),
-                                        cx,
-                                    )
-                                }))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_compose(ComposeKind::ReplyAll, cx)
-                                })),
-                        )
-                        .child(
-                            action_button(t, "forward", &t!("reading-forward"), false)
-                                .id("forward")
-                                .press(t)
-                                .tooltip(tip(
-                                    t.dark,
-                                    t!("reading-forward"),
-                                    crate::shortcuts::label("forward-message"),
-                                ))
-                                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                    this.set_hint(
-                                        *hovered,
-                                        "reading-forward",
-                                        crate::shortcuts::label("forward-message"),
-                                        cx,
-                                    )
-                                }))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_compose(ComposeKind::Forward, cx)
-                                })),
-                        )
                         .child(div().flex_1())
                         .map(|d| self.last_actions(d, t, m.starred, cx))
                         // The previous and next thread (also J and K, and the list).
@@ -2906,8 +2892,9 @@ impl Nimbra {
                        snippet: &str,
                        files: Attached,
                        when: &str,
-                       turn: f32| {
-            self.folded_line(t, column, face, name, snippet, files, when, turn)
+                       turn: f32,
+                       chip: Option<Div>| {
+            self.folded_line(t, column, face, name, snippet, files, when, turn, chip)
         };
 
         let attachment = |name: &str, info: &str, from: u32, to: u32| {
@@ -3042,6 +3029,7 @@ impl Nimbra {
                                         attached(&e.header),
                                         &when,
                                         turn,
+                                        bin_chip(t, &e.header, m.listed_in),
                                     )
                                     .px(dp(across));
                                     if !e.expanded {
@@ -3403,6 +3391,19 @@ impl Nimbra {
         let middle = (2..mail.earlier.len()).contains(&index);
         // The details card needs an address to show.
         let has_details = !header.from.address.is_empty();
+        // Reply all where there is someone to answer besides one person: the sender and the
+        // other recipients, not counting yourself.
+        let reply_all = {
+            let mut others: Vec<String> = std::iter::once(&header.from)
+                .chain(&header.to)
+                .chain(&header.cc)
+                .map(|p| p.address.trim().to_lowercase())
+                .filter(|a| !a.is_empty() && !self.shown_owns(a))
+                .collect();
+            others.sort();
+            others.dedup();
+            others.len() > 1
+        };
         div()
             .flex()
             .flex_col()
@@ -3464,6 +3465,9 @@ impl Nimbra {
                                         &header.security,
                                         index,
                                     ))
+                                    .when(header.from.address.is_empty(), |d| {
+                                        d.children(bin_chip(t, header, mail.listed_in))
+                                    })
                                     .when(!header.from.address.is_empty(), |d| {
                                         d.child(
                                             // Cut to fit with "…": GPUI's own truncation lays
@@ -3474,10 +3478,18 @@ impl Nimbra {
                                                 let rooms = self.address_room.clone();
                                                 let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
+                                                // In line after it, a deleted message's chip.
+                                                let chip = bin_chip(t, header, mail.listed_in);
+                                                let chip_w = bin_word(header, mail.listed_in)
+                                                    .map_or(0., |(_, word)| {
+                                                        8. + 27. + 7.5 * word.chars().count() as f32
+                                                    });
                                                 let shown = match room {
-                                                    Some(room) => {
-                                                        fit_meta(&header.from.address, room, cx)
-                                                    }
+                                                    Some(room) => fit_meta(
+                                                        &header.from.address,
+                                                        room - chip_w,
+                                                        cx,
+                                                    ),
                                                     None => header.from.address.clone(),
                                                 };
                                                 div()
@@ -3486,7 +3498,11 @@ impl Nimbra {
                                                     .min_w(dp(0.))
                                                     .overflow_hidden()
                                                     .whitespace_nowrap()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(dp(8.))
                                                     .child(meta(shown, t.text3))
+                                                    .children(chip)
                                                     .child(
                                                         gpui::canvas(
                                                             move |bounds, window, _| {
@@ -3585,39 +3601,67 @@ impl Nimbra {
                                 ComposeKind::Reply,
                                 index * 3,
                             ))
-                            .child(reply_button(
-                                "reply-all",
-                                t!("reading-reply-all-to-message"),
-                                ComposeKind::ReplyAll,
-                                index * 3 + 1,
-                            ))
+                            // Only with someone besides the sender to answer too.
+                            .when(reply_all, |d| {
+                                d.child(reply_button(
+                                    "reply-all",
+                                    t!("reading-reply-all-to-message"),
+                                    ComposeKind::ReplyAll,
+                                    index * 3 + 1,
+                                ))
+                            })
                             .child(reply_button(
                                 "forward",
                                 t!("reading-forward-message"),
                                 ComposeKind::Forward,
                                 index * 3 + 2,
                             ))
-                            // The emails' text size (`text_size.rs`).
+                            // The message's own ⋯: what is done to it alone (`message_menu`).
+                            // Text size drops from under it.
                             .child(
-                                icon_button(t, "text-size")
-                                    .id(("message-text-size", index))
+                                icon_button(t, "more")
+                                    .id(("message-more", index))
                                     .relative()
+                                    .child(menus::anchor_for(
+                                        &self.menu_anchors,
+                                        Menu::Message(index),
+                                    ))
                                     .child(text_size::anchor(&self.text_size_anchors, index))
                                     .press(t)
-                                    .tooltip(tip(
-                                        t.dark,
-                                        t!("reading-text-size"),
-                                        t!("reading-text-size-keys"),
-                                    ))
+                                    .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
                                     .when(
-                                        self.text_size_window.is_some()
-                                            && self.text_size_for == Some(index),
+                                        self.menu == Some(Menu::Message(index))
+                                            || (self.text_size_window.is_some()
+                                                && self.text_size_for == Some(index)),
                                         |d| d.bg(t.selected),
                                     )
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         // Not a click on the header row (which folds it).
                                         cx.stop_propagation();
-                                        this.toggle_text_size(index, window, cx)
+                                        let menu = Menu::Message(index);
+                                        // In a message window, for its thread, made the open
+                                        // one first (`MessageWindow::on_thread`), once this
+                                        // click is over.
+                                        match window.root::<MessageWindow>().flatten() {
+                                            Some(host) => {
+                                                let here = window.window_handle();
+                                                cx.defer(move |cx| {
+                                                    here.update(cx, |_, window, cx| {
+                                                        host.update(cx, |host, cx| {
+                                                            host.on_thread(
+                                                                window,
+                                                                cx,
+                                                                |n, window, cx| {
+                                                                    n.toggle_menu(menu, window, cx)
+                                                                },
+                                                            )
+                                                        })
+                                                    })
+                                                    .ok();
+                                                });
+                                            }
+                                            None => this.toggle_menu(menu, window, cx),
+                                        }
                                     })),
                             ),
                     )
@@ -3692,6 +3736,14 @@ impl Nimbra {
                 header.security.encryption == crate::smime::Encryption::Locked,
                 |d| d.child(div().mt(dp(12.)).child(super::certificates::locked_note(t))),
             )
+            // Writing help asked from this message's own ⋯: at the top of the message.
+            .children(self.ai_message_card(
+                t,
+                mail,
+                index,
+                matches!(place, super::selection::Place::Window(_)),
+                cx,
+            ))
     }
 
     /// A details chip was hovered or left: its copy button opens or closes (`copy_button`).
@@ -5737,6 +5789,36 @@ const FULL_VIEW_WIDEST: f32 = 980.;
 /// The space between details chips.
 const CHIP_GAP: f32 = 2.;
 
+/// `bin_chip`'s icon and word.
+fn bin_word(
+    header: &crate::data::Header,
+    listed_in: Option<mail::Bin>,
+) -> Option<(&'static str, SharedString)> {
+    Some(match header.bin.filter(|_| header.bin != listed_in)? {
+        mail::Bin::Trash => ("trash", t!("reading-message-deleted")),
+        mail::Bin::Spam => ("ban", t!("reading-message-in-spam")),
+    })
+}
+
+/// A message shown among the others although it is elsewhere (in Trash or Spam, where
+/// the conversation is listed outside them): a chip saying so, as its banner does.
+fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin>) -> Option<Div> {
+    let (name, word) = bin_word(header, listed_in)?;
+    Some(
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(4.))
+            .px(dp(6.))
+            .h(dp(18.))
+            .rounded(dp(5.))
+            .bg(t.text3.opacity(0.14))
+            .child(icon(name, 11., t.text3))
+            .child(mono(word, t.text3)),
+    )
+}
+
 /// How many details chips go on each line, given their widths (without a copy button) and
 /// the line's room: each line keeps room for one copy button to open (`COPY_ROOM`), and
 /// has at least one chip.
@@ -6118,19 +6200,18 @@ fn fit_text(text: &str, size: f32, room: f32, cx: &App) -> String {
 /// out: its padding, the icons, the two lines and the 2pt gaps between them.
 fn worded_toolbar(draft: bool, cx: &App) -> f32 {
     let word = |label: &str| worded_action(label, cx);
-    // The list button, the three words, Reply all and Forward, the five icons on the right,
-    // the arrows, the two lines and the space that pushes the right icons over (16 in all).
+    // The list button, Done, Delete and Snooze as words, the five icons on the right, the
+    // arrows, the two lines and the space that pushes the right icons over (14 in all).
     let mut width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
         + word(&t!("reading-done"))
+        + word(&t!("reading-delete"))
         + word(&t!("reading-snooze"))
-        + word(&t!("reading-reply"))
-        + 2. * 30.
         + 5. * 30.
         + rule(7., 7.)
         + 2. * 30.
-        + 15. * 2.;
+        + 13. * 2.;
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
         let button = button_width(&t!("reading-edit-draft"), cx);
@@ -6145,7 +6226,7 @@ fn rule(before: f32, after: f32) -> f32 {
     1. + (LIST_RIGHT - before - 2. - GLYPH_INSET) + (LIST_RIGHT - after - 2. - GLYPH_INSET)
 }
 
-/// How wide the toolbar for several picked threads is with Done and Snooze as words, and
+/// How wide the toolbar for several picked threads is with Done, Delete and Snooze as words, and
 /// `extra` (how many are picked, Select all) before the space that pushes the icons over:
 /// a pane narrower than this drops the words.
 pub(super) fn worded_bulk(extra: f32, cx: &App) -> f32 {
@@ -6153,10 +6234,11 @@ pub(super) fn worded_bulk(extra: f32, cx: &App) -> f32 {
         + 30.
         + rule(7., 9.)
         + worded_action(&t!("reading-done"), cx)
+        + worded_action(&t!("reading-delete"), cx)
         + worded_action(&t!("reading-snooze"), cx)
         + extra
         + 5. * 30.
-        + 11. * 2.
+        + 12. * 2.
 }
 
 /// How wide an `action_button` is with its word: its padding, icon and gap, and the word

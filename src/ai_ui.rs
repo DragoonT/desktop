@@ -43,6 +43,8 @@ pub(super) struct AiCard {
     /// The newest message's time: a new message makes the card stale.
     newest: i64,
     kind: CardKind,
+    /// The one message it is about (its place in the reader), or `None` for the thread.
+    message: Option<usize>,
     text: String,
     state: CardState,
     /// Done, but stopped at the limit (Settings › AI) before the answer was finished.
@@ -77,6 +79,8 @@ impl Nimbra {
         from: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // The newest message (at the top of it): a whole conversation is its ⋯'s.
+        self.ai_message = Some(0);
         let last = ai_settings::load().last_language;
         let language = if last.trim().is_empty() {
             crate::i18n::language().label().to_string()
@@ -105,11 +109,32 @@ impl Nimbra {
     /// The list of languages to translate the newest message into, at the reader's top
     /// right (the palette's Translate message to…).
     pub(super) fn ai_translate_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.ai_message = Some(0);
+        self.ai_translate_menu_under(None, window, cx)
+    }
+
+    /// The same list, dropping from under the button of `under` (a message's ⋯) when it
+    /// was drawn in this window, else at the top right.
+    pub(super) fn ai_translate_menu_under(
+        &mut self,
+        under: Option<Menu>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.mails.get(self.selected).is_some_and(|m| m.loaded) {
             return;
         }
         let width = from_screen(window.viewport_size().width);
-        self.menu_at = ((width - menus::MENU_WIDTH - 24.).max(8.), 56.);
+        let anchored = under.and_then(|menu| {
+            self.menu_anchors
+                .borrow()
+                .get(&(window.window_handle().window_id(), menu))
+                .copied()
+        });
+        self.menu_at = match anchored {
+            Some((_, bottom, right)) => ((right - menus::MENU_WIDTH).max(8.), bottom + 4.),
+            None => ((width - menus::MENU_WIDTH - 24.).max(8.), 56.),
+        };
         self.toggle_menu(
             Menu::Ai(ai_compose::AiPage::Translate(
                 ai_compose::TranslateFor::Message,
@@ -117,21 +142,6 @@ impl Nimbra {
             window,
             cx,
         );
-    }
-
-    /// The same list, from the reader's More menu (which closes first).
-    pub(super) fn ai_translate_menu_from_more(&mut self, cx: &mut Context<Self>) {
-        let Some(handle) = self.more_from else {
-            return;
-        };
-        let this = cx.entity().downgrade();
-        cx.defer(move |cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    this.update(cx, |this, cx| this.ai_translate_menu(window, cx))
-                })
-                .ok();
-        });
     }
 
     /// A card the main window's reader left (another thread, or a newer message), or one
@@ -164,8 +174,12 @@ impl Nimbra {
         if !mail.loaded {
             return;
         }
-        let same =
-            self.ai_card_shows(mail, host) && self.ai_card.as_ref().is_some_and(|c| c.kind == kind);
+        let message = self.ai_message;
+        let same = self.ai_card_shows(mail, host)
+            && self
+                .ai_card
+                .as_ref()
+                .is_some_and(|c| c.kind == kind && c.message == message);
         if same
             && !matches!(
                 self.ai_card.as_ref().map(|c| &c.state),
@@ -173,6 +187,7 @@ impl Nimbra {
             )
         {
             self.ai_card = None;
+            self.ai_message = None;
             cx.notify();
             return;
         }
@@ -214,8 +229,19 @@ impl Nimbra {
             .find(|a| a.id == account)
             .map(|a| a.name.clone())
             .unwrap_or_default();
+        // One message's own ⋯ asks about that message alone.
+        let message = self.ai_message.take();
+        let key = message.and_then(|at| match at {
+            0 => Some(mail.header.key.clone()),
+            k => mail.earlier.get(k - 1).map(|e| e.header.key.clone()),
+        });
         let job = Job {
-            thread: Some(Thread::from_row(mail)),
+            thread: Some(match (&key, &kind) {
+                (Some(key), _) => Thread::of_message(mail, key),
+                // The conversation's translation: all of it, not only the newest message.
+                (None, CardKind::Translation(_)) => Thread::whole(mail, settings.budget()),
+                (None, CardKind::Summary) => Thread::from_row(mail),
+            }),
             me,
             ..Default::default()
         };
@@ -224,6 +250,7 @@ impl Nimbra {
             thread,
             newest,
             kind,
+            message: key.is_some().then_some(message).flatten(),
             text: String::new(),
             state,
             cut: false,
@@ -338,7 +365,18 @@ impl Nimbra {
         })
     }
 
-    /// The card for `m` in `host`, when there is one for it there.
+    /// Whether the card for `m` in `host` is about the whole conversation (where the Brief
+    /// would be).
+    pub(super) fn ai_thread_card_shows(
+        &self,
+        m: &Mail,
+        host: Option<gpui::AnyWindowHandle>,
+    ) -> bool {
+        self.ai_card_shows(m, host) && self.ai_card.as_ref().is_some_and(|c| c.message.is_none())
+    }
+
+    /// The card for `m` in `host`, when there is one for the whole conversation there (one
+    /// for a message shows in that message: `ai_message_card`).
     pub(super) fn ai_card_view(
         &self,
         t: &Theme,
@@ -346,9 +384,34 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !self.ai_card_shows(m, host) {
+        if !self.ai_thread_card_shows(m, host) {
             return None;
         }
+        self.ai_card_element(t, cx)
+    }
+
+    /// The card asked for from the ⋯ of `m`'s message at `at` (its place in the reader),
+    /// at the top of that message, in a message window (`in_window`) or the main one.
+    pub(super) fn ai_message_card(
+        &self,
+        t: &Theme,
+        m: &Mail,
+        at: usize,
+        in_window: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let card = self.ai_card.as_ref()?;
+        let here = card.message == Some(at)
+            && card.host.is_some() == in_window
+            && card.thread == self.thread_key(m)
+            && card.newest == newest(m);
+        if !here {
+            return None;
+        }
+        self.ai_card_element(t, cx)
+    }
+
+    fn ai_card_element(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let card = self.ai_card.as_ref()?;
         let title = match &card.kind {
             CardKind::Summary => t!("ai-card-summary"),
