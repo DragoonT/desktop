@@ -61,6 +61,12 @@ settings-sign-out = Esci
 # { $email } is the account's address.
 settings-sign-out-title = Uscire da { $email }?
 settings-sign-out-detail = Nimbra esce dall’account ed elimina la sua posta da questo { -device }. La posta sul server e gli altri account restano come sono.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Disattiva account
+settings-account-turn-on = Attiva account
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Almeno un account resta attivo
 
 # Settings › General
 

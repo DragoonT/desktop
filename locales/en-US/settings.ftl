@@ -61,6 +61,12 @@ settings-sign-out = Sign out
 # { $email } is the account's address.
 settings-sign-out-title = Sign out of { $email }?
 settings-sign-out-detail = Nimbra signs out of it and deletes its mail from this { -device }. Its mail on the server, and your other accounts, stay as they are.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Turn off account
+settings-account-turn-on = Turn on account
+# The switch's tip when the account is the only one on.
+settings-account-last-on = At least one account stays on
 
 # Settings › General
 

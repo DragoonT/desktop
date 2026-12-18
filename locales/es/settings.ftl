@@ -61,6 +61,12 @@ settings-sign-out = Cerrar sesión
 # { $email } is the account's address.
 settings-sign-out-title = ¿Cerrar sesión en { $email }?
 settings-sign-out-detail = Nimbra cierra la sesión y elimina su correo de este { -device }. Su correo en el servidor y tus otras cuentas se quedan como están.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Desactivar cuenta
+settings-account-turn-on = Activar cuenta
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Al menos una cuenta sigue activada
 
 # Settings › General
 

@@ -61,6 +61,12 @@ settings-sign-out = 退出登录
 # { $email } is the account's address.
 settings-sign-out-title = 要退出 { $email } 吗？
 settings-sign-out-detail = Nimbra 会退出该账户，并从这台{ -device }上删除其邮件。服务器上的邮件以及你的其他账户将保持不变。
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = 停用账户
+settings-account-turn-on = 启用账户
+# The switch's tip when the account is the only one on.
+settings-account-last-on = 至少有一个账户保持启用
 
 # Settings › General
 

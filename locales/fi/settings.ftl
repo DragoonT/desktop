@@ -61,6 +61,12 @@ settings-sign-out = Kirjaudu ulos
 # { $email } is the account's address.
 settings-sign-out-title = Kirjaudutaanko ulos tililtä { $email }?
 settings-sign-out-detail = Nimbra kirjautuu ulos tililtä ja poistaa sen viestit, joita säilytetään tässä { -device }. Sen viestit palvelimella ja muut tilisi pysyvät ennallaan.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Laita tili pois päältä
+settings-account-turn-on = Laita tili päälle
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Vähintään yksi tili pysyy päällä
 
 # Settings › General
 

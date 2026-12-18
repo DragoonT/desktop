@@ -61,6 +61,12 @@ settings-sign-out = サインアウト
 # { $email } is the account's address.
 settings-sign-out-title = { $email }からサインアウトしますか？
 settings-sign-out-detail = Nimbraはこのアカウントからサインアウトし、そのメールをこの{ -device }から削除します。サーバー上のメールとほかのアカウントはそのまま残ります。
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = アカウントをオフにする
+settings-account-turn-on = アカウントをオンにする
+# The switch's tip when the account is the only one on.
+settings-account-last-on = 少なくとも1つのアカウントはオンのままになります
 
 # Settings › General
 

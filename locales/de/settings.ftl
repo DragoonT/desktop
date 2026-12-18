@@ -61,6 +61,12 @@ settings-sign-out = Abmelden
 # { $email } is the account's address.
 settings-sign-out-title = Von { $email } abmelden?
 settings-sign-out-detail = Nimbra meldet sich ab und löscht die E-Mails des Kontos von diesem { -device }. Die E-Mails auf dem Server und deine anderen Konten bleiben, wie sie sind.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Konto ausschalten
+settings-account-turn-on = Konto einschalten
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Mindestens ein Konto bleibt eingeschaltet
 
 # Settings › General
 

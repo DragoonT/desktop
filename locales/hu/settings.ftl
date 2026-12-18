@@ -61,6 +61,12 @@ settings-sign-out = Kijelentkezés
 # { $email } is the account's address.
 settings-sign-out-title = Kijelentkezik ebből: { $email }?
 settings-sign-out-detail = A Nimbra kijelentkezik belőle, és törli a leveleit ezen a { -device }. A szerveren lévő levelei és a többi fiókja változatlanok maradnak.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Fiók kikapcsolása
+settings-account-turn-on = Fiók bekapcsolása
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Legalább egy fiók bekapcsolva marad
 
 # Settings › General
 
