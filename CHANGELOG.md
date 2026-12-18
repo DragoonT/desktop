@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.72] - 2026-12-18
 
 ### New
 - **Drag a folder or label into another.** In the sidebar, hold a folder or label over the middle of another for a moment and drop it there to put it inside, with the folders and labels inside it, as the label sheet's Nest under does; drop it on its section's title to bring it back to the top. Undo takes it back. Let go at once, or near a row's top or bottom edge, and it only changes its place in the list, as before. Thanks, [nils-fl](https://github.com/nils-fl).
