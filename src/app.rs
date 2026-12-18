@@ -818,9 +818,15 @@ pub struct Nimbra {
     every_reached: HashMap<View, HashSet<String>>,
     /// Every account's labels, one per name: what every account's `View::Label(i)` is.
     every_labels: Vec<nimbra_core::listing::NamedLabel>,
-    /// The other accounts' labels, as their stores last kept them (`refresh_every_labels`),
-    /// for their threads in every account's mailboxes (`labels_of`).
+    /// The other accounts' labels, as their stores last kept them (`read_labels`) or as listed
+    /// while they were shown, for their threads in every account's mailboxes (`labels_of`).
     account_labels: HashMap<String, Vec<mail::Label>>,
+    /// The accounts whose `account_labels` are a whole list (listed while shown, or after a
+    /// rename), not only labels made this session: their store's older copy adds nothing.
+    labels_whole: HashSet<String>,
+    /// Whether `labels` is the shown account's whole list, read from its store or listed this
+    /// session: what leaving it hands over to `account_labels`, even empty.
+    labels_listed: bool,
     /// Where the window was when Nimbra last closed (`place.rs`), until it is opened again
     /// there once the account's store is open, or another mailbox is chosen first.
     restore_place: Option<crate::place::Place>,
@@ -2112,6 +2118,8 @@ impl Nimbra {
             tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
             account_labels: HashMap::new(),
+            labels_whole: HashSet::new(),
+            labels_listed: false,
             restore_place: crate::place::load(),
             place_saved: None,
             account_counts: HashMap::new(),

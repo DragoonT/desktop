@@ -564,10 +564,13 @@ impl Nimbra {
                     let inbox_empty = crate::store::Store::saved_empty(&key, &inbox_record);
                     let db = Self::open_db(&store, window);
                     let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
-                    anyhow::Ok((store, waiting, snoozed, inbox_empty, db, tally))
+                    // Its labels as its store last kept them, for every account's mailboxes:
+                    // read here, as the window waits on nothing it reads (`refresh_every_labels`).
+                    let labels = store.load::<Saved>("meta").map(|saved| saved.labels);
+                    anyhow::Ok((store, waiting, snoozed, inbox_empty, db, tally, labels))
                 })
                 .await;
-            let Ok((store, waiting, snoozed, inbox_empty, db, tally)) = opened else {
+            let Ok((store, waiting, snoozed, inbox_empty, db, tally, labels)) = opened else {
                 return;
             };
             this.update(cx, |this, cx| {
@@ -579,6 +582,10 @@ impl Nimbra {
                         cx.notify();
                     }
                     this.other_stores.insert(account.clone(), store);
+                    if let Some(labels) = labels {
+                        this.read_labels(&account, labels);
+                        cx.notify();
+                    }
                     // Its counts last known, until its first check: in the sidebar, its
                     // row and the badge from launch.
                     if let Some(kept) = tally {
@@ -763,6 +770,14 @@ impl Nimbra {
                     );
                 }
                 self.other_stores.insert(self.account_id.clone(), store);
+                // Its labels as read or listed while it was shown, for every account's
+                // mailboxes, even none left: without reading its store back. When they never
+                // were, what was known stays.
+                let labels = std::mem::take(&mut self.labels);
+                if std::mem::take(&mut self.labels_listed) {
+                    self.account_labels.insert(self.account_id.clone(), labels);
+                    self.labels_whole.insert(self.account_id.clone());
+                }
                 // Its list as kept here, which is its store's (changes are handed over).
                 let snoozed = std::mem::take(&mut self.snoozed);
                 self.snoozed_away
@@ -810,6 +825,7 @@ impl Nimbra {
         self.cache.clear();
         self.counts.clear();
         self.labels.clear();
+        self.labels_listed = false;
         self.synced_to.clear();
         self.scheduled.clear();
         self.sending_scheduled.clear();
