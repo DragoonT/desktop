@@ -14,6 +14,7 @@
 - **Refresh in Settings › AI looks like the other buttons there.** The button that lists a provider's models again is now a secondary button, like the rest of Settings, instead of plain text.
 
 ### Fixed
+- **Switching accounts no longer flashes Inbox zero.** Opening an account whose Inbox was empty when you last looked, and got mail since, showed Inbox zero for a moment before its mail appeared. It now opens straight onto its mail.
 - **Settings › About fits a narrow window.** Its buttons and links now wrap onto more rows, centered, instead of running off both sides when the Settings window is narrow.
 - **Search finds the mail on this Mac with conversations off.** With Settings › Appearance › Group messages into conversations turned off, a search waited for every account's server, as only conversations were looked up on this Mac. It now finds the messages kept on this Mac at once, so a slow server no longer keeps them from you. Thanks, [wbonis](https://github.com/wbonis).
 - **Pick a date always shows its buttons.** On a short window or screen, the calendar for snoozing or reminders ran off the bottom and hid its Snooze and Quick times buttons. The month and hours now scroll, fading out at the edges, with the buttons always under them.
