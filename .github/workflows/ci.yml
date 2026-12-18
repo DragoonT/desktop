@@ -26,6 +26,8 @@ jobs:
   check:
     needs: vouch
     name: Format, lint and test
+    # Main only, on Blacksmith: a pull request is checked on Linux, on GitHub's own runners.
+    if: github.event_name != 'pull_request'
     runs-on: blacksmith-6vcpu-macos-26
     env:
       # Line numbers for backtraces, without the rest of the debug info: a smaller cache and
