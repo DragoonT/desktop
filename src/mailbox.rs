@@ -3358,7 +3358,15 @@ impl Nimbra {
             return;
         }
         let account = self.account_of(&self.mails[index]).to_string();
-        let mail = self.mails[index].clone();
+        // `reflect` keeps no HTML of a thread the store has: copied without it.
+        let mail = if self.store_has(&account, &self.mails[index]) {
+            let html = self.mails[index].row.html.take();
+            let mail = self.mails[index].clone();
+            self.mails[index].row.html = html;
+            mail
+        } else {
+            self.mails[index].clone()
+        };
         self.reflect(&account, &mail, change);
         self.sync_thread(client, account, id, change, removed, cx);
     }
@@ -3408,6 +3416,17 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether `account`'s store has the thread's messages for `load_body` to read again
+    /// (`in_store`), as `listed_light` asks for the shown account.
+    fn store_has(&self, account: &str, mail: &Mail) -> bool {
+        self.db_of(account).is_some()
+            && in_store(
+                mail,
+                kept::window_of(&self.settings, account)
+                    .cutoff_ms(chrono::Utc::now().timestamp_millis()),
+            )
+    }
+
     /// What `change` to `mail` (of `account`) does to the other mailboxes, at once: the
     /// same thread kept in memory elsewhere shows its star and read state, and it shows in
     /// the mailbox it goes to and leaves the ones it goes from (`pending`), before they are
@@ -3424,6 +3443,10 @@ impl Nimbra {
             MarkRead => now.unread = false,
             MarkUnread => now.unread = true,
             _ => {}
+        }
+        // Kept in `pending` for a while: without its text when the store can give it back.
+        if self.store_has(account, &now) {
+            without_text(&mut now.row);
         }
         let shown = self.account_id.clone();
         for list in self.cache.values_mut() {
