@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **File a conversation from its right-click menu.** Right-click a conversation in the list and point at Move to or Add a label (or press → or Return on it) to move or label it without opening it; with several picked, it files them all, and what you're reading stays open. In the Labels and Move to lists, → and ← now show and fold away the labels inside a label. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
 ### Fixed
 - **Drafts no longer shows a draft that isn't there.** After sending a reply or discarding a draft, Drafts in the sidebar could keep showing 1 until you opened it, because Gmail's own count of drafts takes a few seconds to catch up. Nimbra now checks that count again shortly after a draft goes away.
 - **Quoted emails stay dark in a reply on the dark theme.** In the dark theme, the email quoted under a reply no longer shows white boxes where the original sat on a white table, as many Outlook signatures do: they take the page's colour, as when you read the email. What is sent is unchanged. Thanks, [kwinchester531](https://github.com/kwinchester531).
