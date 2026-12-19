@@ -14,6 +14,7 @@
 - **Quoted emails stay dark in a reply on the dark theme.** In the dark theme, the email quoted under a reply no longer shows white boxes where the original sat on a white table, as many Outlook signatures do: they take the page's colour, as when you read the email. What is sent is unchanged. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Return no longer adds a blank line where a line wraps.** In a new message, pressing Return at the start of a line that only exists because a long sentence wrapped left a blank line before the text that moved down. The text now moves straight onto the next line. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A snoozed conversation someone replied to doesn't come back twice.** A reply brings a snoozed conversation back to your inbox, but if you were looking at another mailbox or account when it came in, the snooze stayed: the conversation still showed in Snoozed, and came back again at its snooze time, unread, with a second notification. The snooze now ends as soon as the reply arrives.
+- **Turkish reads the same everywhere.** Turkish now uses one word for a conversation and one for a reminder throughout the app, with the same apostrophes everywhere, and its README covers themes and every way to install on Linux. Thanks, [alkank](https://github.com/alkank).
 
 ## [0.1.74] - 2026-12-19
 
