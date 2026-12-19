@@ -269,3 +269,18 @@ reading-smime-locked-detail = Tato zpráva je zašifrovaná pro certifikát, kte
         [windows] tomto PC
        *[linux] tomto počítači
     } není. Importuj ho v Nastavení a zprávu si přečteš.
+
+reading-view-eml = Zobrazit zdroj
+reading-source-title = Zdroj zprávy
+reading-source-tab-full = Celá zpráva
+reading-source-tab-headers = Hlavičky
+reading-source-copy-eml = Kopírovat zdroj
+reading-source-copy-headers = Kopírovat hlavičky
+reading-source-save-eml = Uložit zdroj
+reading-source-loading = Načítání zdroje…
+reading-source-unavailable = Zdroj této zprávy není k dispozici.
+reading-source-failed = Nepodařilo se načíst zdroj: { $error }
+reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížení. Pro celou zprávu použijte Kopírovat zdroj nebo Uložit zdroj.
+reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použijte raději Uložit zdroj.
+reading-source-copied = Zdroj zkopírován
+reading-source-saved = Uloženo: { $name }
