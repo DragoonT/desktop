@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.75] - 2026-12-19
 
 ### New
 - **Space can open the next unread.** A new switch in Settings › Reading, off by default: at the end of a message, Space moves on to the next unread conversation below the open one, as in Thunderbird. The press that reaches the end only pages; the next one moves on. Thanks, [kzssc](https://github.com/kzssc).
