@@ -12,6 +12,7 @@
 - **Sidebar rows no longer overlap after dragging them.** On Linux, reordering mailboxes or labels in the sidebar could sometimes leave two rows on top of each other and an empty gap below, until the next drag. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the report.
 - **Drafts no longer shows a draft that isn't there.** After sending a reply or discarding a draft, Drafts in the sidebar could keep showing 1 until you opened it, because Gmail's own count of drafts takes a few seconds to catch up. Nimbra now checks that count again shortly after a draft goes away.
 - **Quoted emails stay dark in a reply on the dark theme.** In the dark theme, the email quoted under a reply no longer shows white boxes where the original sat on a white table, as many Outlook signatures do: they take the page's colour, as when you read the email. What is sent is unchanged. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Return no longer adds a blank line where a line wraps.** In a new message, pressing Return at the start of a line that only exists because a long sentence wrapped left a blank line before the text that moved down. The text now moves straight onto the next line. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.74] - 2026-12-19
 
