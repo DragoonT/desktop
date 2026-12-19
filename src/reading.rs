@@ -4238,6 +4238,7 @@ impl Nimbra {
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     let host = window
                                         .root::<MessageWindow>()
+                                        .flatten()
                                         .map(|_| window.window_handle());
                                     this.open_raw_source(
                                         account.clone(),
