@@ -25,6 +25,19 @@ fn right_click(
     shown(nimbra, cx)
 }
 
+/// Picks `action` from the open row menu with ↓ and Return.
+fn choose_row(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+    menu: gpui::AnyWindowHandle,
+    action: RowAction,
+) {
+    let at = nimbra
+        .read_with(cx, |n, _| n.row_actions.iter().position(|a| *a == action))
+        .expect("the row menu offers it");
+    keys(menu, cx, &format!("{}enter", "down ".repeat(at + 1)));
+}
+
 /// The window the open menu takes keys in: its own, or the one it is drawn in
 /// (`menu_inline`, `NOTICES_IN_WINDOW`).
 fn shown(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> gpui::AnyWindowHandle {
@@ -86,8 +99,12 @@ fn a_rows_menu_finds_the_mail_with_its_subject() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let menu = right_click(&nimbra, cx, 0);
-    // The last item: Mail with this subject.
-    keys(menu, cx, "up enter");
+    choose_row(
+        &nimbra,
+        cx,
+        menu,
+        RowAction::Find(crate::app::finder::Related::Subject),
+    );
     let (mailbox, query) = nimbra.read_with(cx, |n, _| (n.mailbox.base(), n.query.clone()));
     assert!(mailbox == View::Search);
     assert_eq!(query, "subject:Subject subject:w1");
@@ -176,8 +193,8 @@ fn a_picked_rows_menu_trashes_every_picked_thread() {
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
     pick(&nimbra, cx, &[0, 2]);
     let menu = right_click(&nimbra, cx, 2);
-    // Mark as unread, Star, Done, then Move to trash.
-    keys(menu, cx, "down down down down enter");
+    // The last item.
+    keys(menu, cx, "up enter");
     assert_eq!(asked_of(&fake, "t1"), ["Trash"]);
     assert_eq!(asked_of(&fake, "t3"), ["Trash"]);
     // Nothing was open, so the one left is neither opened nor read.
@@ -259,6 +276,110 @@ fn move_to_a_label_says_moved_there_not_done() {
     assert_eq!(pill, Some(t!("labels-moved", name = "Work")));
     // The pill says it once: no "Labelled" notice beside it.
     assert_eq!(nimbra.read_with(cx, |n, _| n.notice.clone()), None);
+}
+
+#[test]
+fn a_rows_menu_moves_that_thread_to_a_label() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::MoveTo);
+    let picker = shown(&nimbra, cx);
+    assert_eq!(move_labels(&nimbra, cx), ["Label_9"]);
+    // Work.
+    keys(picker, cx, "down enter");
+    assert_eq!(
+        asked_of(&fake, "t3"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*"]);
+}
+
+#[test]
+fn a_rows_menu_labels_that_thread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Label);
+    let picker = shown(&nimbra, cx);
+    keys(picker, cx, "down enter");
+    assert_eq!(asked_of(&fake, "t3"), ["relabel +[\"Label_9\"] -[]"]);
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+}
+
+#[test]
+fn a_rows_menu_moves_another_thread_and_leaves_the_open_one_open() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::MoveTo);
+    let picker = shown(&nimbra, cx);
+    keys(picker, cx, "down enter");
+    assert_eq!(
+        asked_of(&fake, "t3"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    // As the menu's other actions: t1 stays open, and t2, which nobody opened, unread.
+    let open = nimbra.read_with(cx, |n, _| n.mails[n.selected].id.clone());
+    assert_eq!(open.as_deref(), Some("t1"));
+    assert!(asked_of(&fake, "t2").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*"]);
+}
+
+#[test]
+fn a_rows_menu_labels_a_thread_not_picked_and_keeps_the_picked_ones() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    pick(&nimbra, cx, &[0, 1]);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Label);
+    let picker = shown(&nimbra, cx);
+    keys(picker, cx, "down enter");
+    assert_eq!(asked_of(&fake, "t3"), ["relabel +[\"Label_9\"] -[]"]);
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert!(asked_of(&fake, "t2").is_empty());
+    let picked = nimbra.read_with(cx, |n, _| {
+        let mut picked: Vec<usize> = n.picked.iter().copied().collect();
+        picked.sort_unstable();
+        picked
+    });
+    assert_eq!(picked, [0, 1]);
+}
+
+#[test]
+fn a_picked_rows_menu_moves_every_picked_thread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    pick(&nimbra, cx, &[0, 2]);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::MoveTo);
+    let picker = shown(&nimbra, cx);
+    keys(picker, cx, "down enter");
+    let moved = ["relabel +[\"Label_9\"] -[]", "Archive"];
+    assert_eq!(asked_of(&fake, "t1"), moved);
+    assert_eq!(asked_of(&fake, "t3"), moved);
+    // Nothing was open, so t2 is left unread.
+    assert!(asked_of(&fake, "t2").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t2*"]);
+}
+
+#[test]
+fn a_rows_menu_offers_move_to_but_no_label_on_an_account_of_folders() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    right_click(&nimbra, cx, 0);
+    let actions = nimbra.read_with(cx, |n, _| n.row_actions.clone());
+    assert!(actions.contains(&RowAction::MoveTo));
+    assert!(!actions.contains(&RowAction::Label));
 }
 
 #[test]
