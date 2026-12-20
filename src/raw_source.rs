@@ -282,6 +282,7 @@ impl Nimbra {
 
     /// Opens the raw `.eml` viewer for a specific message and starts downloading `mail::ORIGINAL`
     /// off the main thread. Any earlier in-flight download is ignored when it finishes.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn open_raw_source(
         &mut self,
         account: String,
