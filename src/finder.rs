@@ -822,6 +822,7 @@ impl Nimbra {
                 .id(id)
                 .flex_none()
                 .child(account_face(
+                    &crate::data::account_initials(account),
                     &account.email,
                     self.photos.get(&account.id),
                     14.,
@@ -2401,7 +2402,12 @@ impl Nimbra {
                 chips.push(chip(
                     i + 1,
                     Scope::Account(account.id.clone()),
-                    account_face(&account.email, self.photos.get(&account.id), 18.),
+                    account_face(
+                        &crate::data::account_initials(account),
+                        &account.email,
+                        self.photos.get(&account.id),
+                        18.,
+                    ),
                     short(&account.email, 32),
                 ));
             }

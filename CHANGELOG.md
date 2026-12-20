@@ -14,6 +14,7 @@
 - **Empty screens read as one block.** The big title on an empty mailbox, beside the list before you open a conversation, and on the sign-in and status screens now sits closer to the line under it.
 
 ### Fixed
+- **Your account looks the same everywhere.** An account without a picture showed the first letter of its address in the sidebar, Settings and the account menus, a grey letter instead of your picture beside a conversation's subject, and your own messages a colour of their own. It now shows your picture wherever you have one, else the initials of the name you send with (Settings › Composing), else its nickname's, else the address's first letter, always in the same colour.
 - **Scheduled and Drafts say what waits there.** Beside the list, before you open a conversation, Scheduled said "Nothing unread." even with messages waiting to go. It now says that messages you Send later wait there, and Drafts that messages you started wait until you send them.
 - **Initials sit in the middle of their circle.** The letters in an account's or a sender's circle sat a little high or to the left of its middle, by up to a pixel and a half. They're now centred.
 - **View source opens from a message's details in the main window.** The View source button in a message's details did nothing in the main window. It now opens the source there too, as it does in a message window. Thanks, [kwinchester531](https://github.com/kwinchester531).
