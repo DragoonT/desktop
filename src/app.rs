@@ -1805,6 +1805,9 @@ pub struct Nimbra {
     /// sidebar to its cursor: set when the keyboard moves them.
     reveal_row: std::rc::Rc<std::cell::Cell<bool>>,
     reveal_cursor: std::rc::Rc<std::cell::Cell<bool>>,
+    /// The row lit for Space (`space_start`) has been scrolled into view since it lit: the
+    /// list goes to it once, when it lights, not each time it moves on.
+    space_revealed: std::cell::Cell<bool>,
     /// The shortcuts window (?), while it is open.
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
@@ -2587,6 +2590,7 @@ impl Nimbra {
             reader_idle: screen.is_empty() && std::env::var_os("NIMBRA_OPEN").is_none(),
             reveal_row: Default::default(),
             reveal_cursor: Default::default(),
+            space_revealed: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
             reader_scrolled: Default::default(),
@@ -4206,9 +4210,13 @@ impl Nimbra {
         if self.picked.len() > 1 {
             return;
         }
-        let Some(row) = self.next_unread_row() else {
-            return;
-        };
+        if let Some(row) = self.next_unread_row() {
+            self.open_unread(row, cx);
+        }
+    }
+
+    /// Opens the unread row `row` for Space, as J would open it.
+    pub(super) fn open_unread(&mut self, row: usize, cx: &mut Context<Self>) {
         self.picked.clear();
         self.pick_end = None;
         self.list_cursor = true;

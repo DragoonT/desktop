@@ -345,6 +345,33 @@ impl Nimbra {
             }
     }
 
+    /// With Space opens the next unread on, no thread is aimed at, so a row is lit for Space
+    /// instead (`space_start`).
+    pub(super) fn space_lights(&self) -> bool {
+        self.settings.space_next_unread && self.aimless()
+    }
+
+    /// With Space opens the next unread on and no thread aimed at, the first unread one
+    /// listed: its row is lit, unopened, for Space to open.
+    pub(super) fn space_start(&self) -> Option<usize> {
+        if !self.space_lights() {
+            return None;
+        }
+        self.space_start_in(&self.list_slots(&self.visible()))
+    }
+
+    /// `space_start` among `slots`, the list as shown: the list builds them each frame
+    /// anyway, so it is found from them rather than listed again.
+    pub(super) fn space_start_in(&self, slots: &[super::list::Slot]) -> Option<usize> {
+        if !self.space_lights() {
+            return None;
+        }
+        slots.iter().find_map(|slot| match *slot {
+            super::list::Slot::Row(i) if self.mails[i].unread => Some(i),
+            _ => None,
+        })
+    }
+
     /// Beside the list, the reader shows its idle pane: no thread is open in it.
     pub(super) fn reader_waits(&self) -> bool {
         !self.list_fills() && self.aimless()
@@ -356,13 +383,18 @@ impl Nimbra {
         if !self.aimless() {
             return true;
         }
+        // The row already lit for Space (`space_start`), else the top one beside the reader.
+        let start = self.space_start();
+        if let Some(start) = start {
+            self.selected = start;
+        }
         self.list_cursor = true;
         self.reveal_row.set(true);
-        // Beside the reader, the top thread opens, so what a key acts on is seen first.
+        // Beside the reader, the thread opens, so what a key acts on is seen first.
         if !self.list_fills()
-            && let Some(top) = self.visible().first().copied()
+            && let Some(row) = start.or_else(|| self.visible().first().copied())
         {
-            self.selected = top;
+            self.selected = row;
             self.open_selected(cx);
         }
         cx.notify();
