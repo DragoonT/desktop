@@ -125,3 +125,5 @@ list-section-rest = ALLES ANDERE
 
 list-drag-other-account = Diese Konversationen gehören zu einem anderen Konto.
 list-drag-already-in-inbox = Bereits im Posteingang.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Ich

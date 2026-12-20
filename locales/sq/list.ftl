@@ -125,3 +125,5 @@ list-section-rest = GJITHÇKA TJETËR
 
 list-drag-other-account = Ato biseda i përkasin një llogarie tjetër.
 list-drag-already-in-inbox = Është tashmë në kutinë hyrëse.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Unë
