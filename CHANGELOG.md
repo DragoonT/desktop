@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.78] - 2026-12-20
 
 ### New
 - **Drag recipients between To, Cc and Bcc.** Drag an address's pill from one of To, Cc and Bcc onto another to move it there, instead of typing it again and taking it off where it was. Dropping it on the Cc Bcc button opens those fields and puts it in Cc.
