@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.79] - 2026-12-20
 
 ### New
 - **Open .eml files in Nimbra.** Nimbra is now in your file manager's Open With list for saved emails (.eml), and a message attached to another opens in Nimbra with a click. It shows in a window of its own, where you can reply or forward from your own account, open or save its attachments, print it and see its source. Its remote images only load when you ask, as no one can vouch for who sent a saved file.
