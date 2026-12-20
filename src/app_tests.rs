@@ -21,7 +21,9 @@ pub(super) fn open(
 }
 
 /// The app's window, as `main` opens it on what the tests' folders hold.
-fn window(app: &mut gpui::TestAppContext) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
+pub(super) fn window(
+    app: &mut gpui::TestAppContext,
+) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
     app.update(crate::apply_shortcuts);
     let (nimbra, cx) = app.add_window_view(|window, cx| {
         let nimbra = Nimbra::new(cx);
@@ -58,6 +60,7 @@ fn account(
 ) -> crate::settings::AccountRef {
     crate::settings::AccountRef {
         shared_mailboxes: Vec::new(),
+        space: None,
         nickname: String::new(),
         color: None,
         id: id.to_string(),
