@@ -1017,7 +1017,7 @@ impl Nimbra {
     /// Whether the open thread's emails show in their own formatting right now. They are
     /// hidden whenever something is drawn over the reading pane, because a native web view
     /// always sits on top of everything GPUI paints.
-    fn original_shown(&self) -> bool {
+    pub(super) fn original_shown(&self) -> bool {
         // (A toolbar menu does not hide them: menus open in a window of their own.)
         let covered = self.palette
             || self.finder_open
@@ -1030,7 +1030,9 @@ impl Nimbra {
             || self.account_sheet_over_main()
             || self.confirm.is_some()
             || self.raw_source_over_main()
-            || self.list_fills();
+            || self.list_fills()
+            // Its reader shows nothing: the thread still open is the Space left's.
+            || self.in_empty_space();
         !covered && self.visible().contains(&self.selected)
     }
 

@@ -5,6 +5,9 @@
 ### New
 - **Open a PDF or a photo with a click on Windows and Linux.** A click on a PDF's or an image's attachment opens it in your computer's own viewer, from a private copy that is cleared at the next launch, instead of saving it first and finding it in its folder. A file whose contents aren't what its name says is not opened. Thanks, [chrisonline](https://github.com/chrisonline).
 
+### Fixed
+- **An empty Space no longer shows another Space's emails.** Switching to a Space with no account yet could leave the emails of the conversation open in the Space you came from floating over its page. They now stay with their Space and show again when you go back.
+
 ## [0.1.78] - 2026-12-20
 
 ### New

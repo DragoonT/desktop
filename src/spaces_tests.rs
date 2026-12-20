@@ -1795,6 +1795,22 @@ fn an_empty_space_shows_its_hero_and_both_columns_and_its_header_on_the_inset() 
     );
 }
 
+/// The thread left open in the Space left stays selected, but its emails (web views, drawn
+/// over the app) never show over the empty Space's page.
+#[test]
+fn an_empty_space_hides_the_emails_of_the_space_left() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.open(0);
+        n.open_selected(cx);
+    });
+    frames(cx, 3);
+    nimbra.read_with(cx, |n, _| assert!(n.original_shown()));
+    in_an_empty_space(&nimbra, cx);
+    nimbra.read_with(cx, |n, _| assert!(!n.original_shown()));
+}
+
 #[test]
 fn move_here_moves_the_account_in_and_the_space_opens_on_it() {
     let mut app = gpui::TestAppContext::single();
