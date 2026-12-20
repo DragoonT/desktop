@@ -6,6 +6,7 @@
 - **Open a PDF or a photo with a click on Windows and Linux.** A click on a PDF's or an image's attachment opens it in your computer's own viewer, from a private copy that is cleared at the next launch, instead of saving it first and finding it in its folder. A file whose contents aren't what its name says is not opened. Thanks, [chrisonline](https://github.com/chrisonline).
 
 ### Fixed
+- **Drafts and Sent open on big mail accounts.** On a large IMAP account on a slow server, Drafts (or Sent) could stay on its loading screen for good, saying the mail server took too long, however often you restarted. The first time a mailbox is opened, its mail is now listed before Nimbra catches up on the rest of the account, so it shows at once.
 - **An empty Space no longer shows another Space's emails.** Switching to a Space with no account yet could leave the emails of the conversation open in the Space you came from floating over its page. They now stay with their Space and show again when you go back.
 - **Dragging a Space in Settings › Spaces no longer covers the page.** Dragging the last Space's card above a bigger one slid that card too far, over its own accounts, New Space and the switcher setting. The cards now make room for exactly the one you drag.
 
