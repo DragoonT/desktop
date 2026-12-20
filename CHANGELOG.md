@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.76] - 2026-12-20
 
 ### New
 - **Show one email light in the dark theme.** A message's ⋯ menu has a new Appearance switch in the dark theme: it shows just that email light, as its sender made it, while the rest stays dark, and flips back with the menu still open to compare. The menu is now grouped with lines, with View source and Copy Nimbra link (as Copy link is now called, since its link only opens in Nimbra) moved down beside Print. Thanks, [kwinchester531](https://github.com/kwinchester531).
