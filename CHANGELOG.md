@@ -7,6 +7,10 @@
 - **Assistants can label your mail.** At the Triage level, an assistant connected through Settings › Assistants MCP can now add one of an account's labels to conversations or take it off, to sort your mail and follow up on it. It uses only the labels you already have, and never makes, renames or deletes one. On accounts other than Gmail a label is a folder, so labelling a conversation puts it in that folder, and on servers that keep each email in one folder it moves it there.
 - **Open a PDF or a photo with a click on Windows and Linux.** A click on a PDF's or an image's attachment opens it in your computer's own viewer, from a private copy that is cleared at the next launch, instead of saving it first and finding it in its folder. A file whose contents aren't what its name says is not opened. Thanks, [chrisonline](https://github.com/chrisonline).
 
+### Changed
+- Building Nimbra for the Mac no longer warns about the .eml launch check, which only Windows and Linux use. Thanks, [pincetgore](https://github.com/pincetgore).
+- More tests guard what matters most: the pause after a mail service asks Nimbra to slow down, S/MIME choices dropped with a removed certificate, mail fetched ahead at launch, and HTTPS never falling back to plain text. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ### Fixed
 - **Drafts and Sent open on big mail accounts.** On a large IMAP account on a slow server, Drafts (or Sent) could stay on its loading screen for good, saying the mail server took too long, however often you restarted. The first time a mailbox is opened, its mail is now listed before Nimbra catches up on the rest of the account, so it shows at once.
 - **An empty Space no longer shows another Space's emails.** Switching to a Space with no account yet could leave the emails of the conversation open in the Space you came from floating over its page. They now stay with their Space and show again when you go back.
