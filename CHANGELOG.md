@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.77] - 2026-12-20
 
 ### New
 - **Keep only a week or a month of mail on this device.** "Keep mail on this Mac for" in Settings › Privacy & Security, and on each account's page, now also offers 1 week and 1 month, for big mailboxes you'd rather not copy in full. Mail older than that is removed from the device at once and its space given back; it stays on the server and still loads from there when you scroll back to it.
