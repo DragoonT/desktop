@@ -3960,6 +3960,109 @@ fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
 }
 
 #[test]
+fn an_inbox_saved_unchanged_is_not_written_again() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], now - 60_000));
+    fake.add(Fake::thread("t2", &["INBOX"], now - 120_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    cx.run_until_parked();
+    let (store, record) = nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mailbox, View::Inbox);
+        (
+            n.store.clone().expect("its store"),
+            n.record_for(View::Inbox),
+        )
+    });
+    let saved = || {
+        store
+            .load::<Vec<nimbra_core::listing::Row>>(&record)
+            .is_some()
+    };
+    nimbra.update(cx, |n, cx| n.persist(cx));
+    assert!(saved());
+    // Gone from the disk behind its back: a save of the same rows does not write them,
+    // nor does a check that found nothing new.
+    store.remove(&record);
+    nimbra.update(cx, |n, cx| n.persist(cx));
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert!(!saved(), "nothing changed: not written again");
+    // New mail: written.
+    fake.add(Fake::thread("t3", &["INBOX"], now));
+    fake.changes.lock().unwrap().threads = vec!["t3".to_string()];
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert!(saved(), "a row came: saved");
+    // Written elsewhere (`refresh_inboxes_saved`), or cleared: saved again next time.
+    store.remove(&record);
+    nimbra.update(cx, |n, cx| {
+        n.inbox_rows_saved = None;
+        n.persist(cx)
+    });
+    assert!(saved());
+}
+
+#[test]
+fn an_inbox_print_tells_its_record_and_what_its_rows_show() {
+    use super::mailbox::rows_print;
+    use nimbra_core::listing::{Earlier, Row, Shared};
+    let print = |row: &Row| rows_print("inbox", std::slice::from_ref(row)).hash;
+    // Empty both ways, but another record (conversations turned off): saved to it.
+    assert_ne!(
+        rows_print("inbox", &[]).hash,
+        rows_print("messages-inbox", &[]).hash
+    );
+    let text = |line: &str| Shared::from(crate::rich::from_text(vec![line.to_string()]));
+    let row = Row {
+        id: Some("t".into()),
+        loaded: true,
+        body: text("Lunch at noon?"),
+        html: Some("<p>Lunch at noon?</p>".into()),
+        earlier: Shared::from(vec![Earlier {
+            blocks: crate::rich::from_text(vec!["Hello".into()]),
+            ..Default::default()
+        }]),
+        ..Default::default()
+    };
+    let before = print(&row);
+    assert_eq!(print(&row.clone()), before, "a copy is the same");
+    // What comes later than the first save: the sender's brand and who the row names.
+    let mut vouched = row.clone();
+    vouched.brand_domain = Some("example.com".into());
+    assert_ne!(print(&vouched), before);
+    let mut cast = row.clone();
+    cast.cast.senders.push(nimbra_core::mail::Person {
+        name: "A".into(),
+        address: "a@example.com".into(),
+    });
+    assert_ne!(print(&cast), before);
+    // Changed in place, to text of the same size: the header (a message moved to the Bin),
+    // the HTML, and a message opened.
+    let mut moved = row.clone();
+    moved.header.bin = Some(nimbra_core::mail::Bin::Trash);
+    assert_ne!(print(&moved), before);
+    let mut html = row.clone();
+    html.html = Some("<p>Lunch at one?!</p>".into());
+    assert_ne!(print(&html), before);
+    let held = rows_print("inbox", std::slice::from_ref(&row));
+    let mut opened = row.clone();
+    opened.earlier[0].expanded = true;
+    assert_ne!(print(&opened), held.hash);
+
+    // Read again as other text of the same size once the old text is let go: never taken
+    // for it, as a print keeps the text it was made from.
+    let mut read = row.clone();
+    let first = rows_print("inbox", std::slice::from_ref(&read));
+    let at = read.body.as_ptr();
+    drop(row);
+    read.body = text("Lunch at one?!");
+    assert_ne!(read.body.as_ptr(), at);
+    assert_ne!(print(&read), first.hash);
+}
+
+#[test]
 fn another_accounts_labels_change_in_its_store_without_reading_it_here() {
     let (work, home) = (
         server_with("me@work.example", "w1"),
