@@ -853,7 +853,11 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLE).await;
             if SETTLING.with(|n| n.get()) == turn {
-                this.update(cx, |this, _| this.reset_watches()).ok();
+                this.update(cx, |this, _| {
+                    this.reset_watches();
+                    this.wake_fills();
+                })
+                .ok();
                 crate::integration::end_pauses();
             }
         })
