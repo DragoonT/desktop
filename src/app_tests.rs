@@ -3960,6 +3960,66 @@ fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
 }
 
 #[test]
+fn another_accounts_labels_change_in_its_store_without_reading_it_here() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let travel = mail::Client::create_label(&*home, "Travel").expect("a label");
+    let mut app = gpui::TestAppContext::single();
+    let kept = travel.clone();
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+        left_on_all_inboxes(&ids[0]);
+        let store = crate::store::Store::open(&ids[1]).expect("its store");
+        let meta = nimbra_core::listing::Meta {
+            account: "me@home.example".to_string(),
+            labels: vec![kept],
+            ..Default::default()
+        };
+        store.save("meta", &meta).expect("its meta");
+    });
+    let trips = mail::Label {
+        name: "Trips".into(),
+        ..travel
+    };
+    nimbra.update(cx, |n, cx| {
+        n.relisted_elsewhere(&ids[1], vec![trips.clone()], cx)
+    });
+    cx.run_until_parked();
+    let store = crate::store::Store::open(&ids[1]).expect("its store");
+    let meta: nimbra_core::listing::Meta = store.load("meta").expect("still kept");
+    // Changed where it is kept: the rest of the record stays.
+    assert_eq!(meta.account, "me@home.example");
+    let names: Vec<_> = meta.labels.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Trips"]);
+
+    // A write of the record still queued: the writer waits for it, not the window, and the
+    // labels are changed in the record as that write leaves it. Read here first, the record
+    // would be read before that write (once the read gave up waiting) and the write lost.
+    let (held, release) = crate::store::Store::temp_held();
+    held.save_soon(
+        "meta",
+        nimbra_core::listing::Meta {
+            account: "queued@home.example".to_string(),
+            ..Default::default()
+        },
+    );
+    nimbra.update(cx, |n, cx| {
+        n.other_stores.insert(ids[1].clone(), held.clone());
+        n.relisted_elsewhere(&ids[1], vec![trips], cx);
+    });
+    release.send(()).expect("the writer held");
+    assert!(crate::store::flush_store(
+        &held,
+        std::time::Instant::now() + Duration::from_secs(5)
+    ));
+    let meta: nimbra_core::listing::Meta = held.load("meta").expect("kept");
+    assert_eq!(meta.account, "queued@home.example");
+    let names: Vec<_> = meta.labels.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Trips"]);
+}
+
+#[test]
 fn a_fill_is_started_off_the_window_and_tended_once_it_runs() {
     let now = chrono::Utc::now().timestamp_millis();
     let fake = Fake::new("me@example.com");
