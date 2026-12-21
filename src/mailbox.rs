@@ -1404,14 +1404,16 @@ impl Nimbra {
         }
         // Keep the store small: the newest threads of a mailbox, and the full text of the
         // newest of those (`listing::kept`).
-        let rows = listing::kept(
-            self.mails
-                .iter()
-                .zip(&self.done)
-                .filter(|(_, done)| !**done)
-                .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
-                .map(|(mail, _)| &mail.row),
-        );
+        // Never with a reply on its way shown in its conversation (`outgoing::kept_row`).
+        let keepable: Vec<_> = self
+            .mails
+            .iter()
+            .zip(&self.done)
+            .filter(|(_, done)| !**done)
+            .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
+            .map(|(mail, _)| super::outgoing::kept_row(&mail.row))
+            .collect();
+        let rows = listing::kept(keepable.iter().map(|row| &**row));
         // The Inbox is saved on every check, with the text of its newest threads: not
         // again when none of its rows changed since it was (`rows_print`).
         let record = self.record_for(self.mailbox);
@@ -3559,6 +3561,7 @@ impl Nimbra {
                 match result {
                     Ok(mut messages) => {
                         this.leave_out_own_drafts(&mut messages);
+                        this.add_on_its_way(&account, &id, &mut messages);
                         // The inbox may have been reloaded meanwhile, so look the thread up again.
                         if let Some(row) = this.row_of(&id, &account) {
                             this.mails[row].fill(messages);
@@ -5006,7 +5009,10 @@ fn arrivals(
 }
 
 pub(super) fn stored(mails: &[Mail]) -> Vec<crate::data::Row> {
-    mails.iter().map(|mail| mail.row.clone()).collect()
+    mails
+        .iter()
+        .map(|mail| super::outgoing::kept_row(&mail.row).into_owned())
+        .collect()
 }
 
 /// The mailbox to open first at launch, from where the window was left (`place`), when
