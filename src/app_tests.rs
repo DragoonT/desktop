@@ -3482,7 +3482,7 @@ fn an_answer_to_another_message_takes_the_place_of_the_open_reply() {
     wait(cx, Duration::from_secs(1));
     assert_eq!(draft_subjects(&fake), ["Re: Subject t1"]);
 
-    // F on the message being answered: the reply goes to Drafts, the forward opens.
+    // F on the message being answered: the same draft, made a forward.
     cx.simulate_input("About t2");
     cx.run_until_parked();
     nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Forward, cx));
@@ -3491,8 +3491,8 @@ fn an_answer_to_another_message_takes_the_place_of_the_open_reply() {
         writing(&nimbra, cx).map(|w| w.1),
         Some("Fwd: Subject t2".into())
     );
-    wait(cx, Duration::from_secs(1));
-    assert_eq!(draft_subjects(&fake), ["Re: Subject t1", "Re: Subject t2"]);
+    wait(cx, Duration::from_secs(5));
+    assert_eq!(draft_subjects(&fake), ["Fwd: Subject t2", "Re: Subject t1"]);
 }
 
 #[test]
@@ -3741,7 +3741,7 @@ fn a_and_r_on_the_message_being_answered_switch_its_reply_in_place() {
 }
 
 #[test]
-fn a_reply_with_no_one_else_to_add_has_no_switch() {
+fn a_reply_with_no_one_else_to_add_switches_to_forward_only() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake);
@@ -3752,9 +3752,139 @@ fn a_reply_with_no_one_else_to_add_has_no_switch() {
     wait(cx, Duration::from_secs(1));
     nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
     cx.run_until_parked();
+    assert!(
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.answer_kinds()))
+            == Some(vec![ComposeKind::Reply, ComposeKind::Forward])
+    );
+}
+
+#[test]
+fn forward_in_the_switch_keeps_what_was_written_and_reply_all_brings_everyone_back() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Have a look");
+    cx.run_until_parked();
+    let serial = nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.serial));
+
+    // Forward: to no one yet, its subject a forward's, the reply headers gone.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx), <[Vec<String>; 3]>::default());
+    let (to, subject, text) = writing(&nimbra, cx).expect("a forward");
+    assert_eq!((to.as_str(), subject.as_str()), ("", "Fwd: Subject t1"));
+    assert!(text.starts_with("Have a look"), "{text}");
     assert!(nimbra.read_with(cx, |n, _| {
-        n.compose.as_ref().is_some_and(|c| c.answer.is_none())
+        n.compose.as_ref().is_some_and(|c| {
+            c.serial == serial.unwrap_or_default()
+                && c.reply.is_none()
+                && c.answer_kind() == Some(ComposeKind::Forward)
+                && c.answer_kinds().len() == 3
+        })
     }));
+
+    // Reply all: everyone again, as a reply.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::ReplyAll, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [
+            vec!["t1@example.com".to_string(), "ana@example.com".to_string()],
+            vec!["bo@example.com".to_string()],
+            vec![]
+        ]
+    );
+    let (_, subject, text) = writing(&nimbra, cx).expect("a reply");
+    assert_eq!(subject, "Re: Subject t1");
+    assert!(text.starts_with("Have a look"), "{text}");
+    assert!(nimbra.read_with(cx, |n, _| {
+        n.compose.as_ref().is_some_and(|c| c.reply.is_some())
+    }));
+    // Reply from there takes out the others, as from any reply to all.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        pills(&nimbra, cx),
+        [vec!["t1@example.com".to_string()], vec![], vec![]]
+    );
+    wait(cx, Duration::from_secs(5));
+    assert_eq!(draft_subjects(&fake), ["Re: Subject t1"], "one draft");
+}
+
+#[test]
+fn a_forward_switched_to_a_reply_is_from_the_alias_its_message_was_sent_to() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    // An alias with a signature of its own, and one for the account's own address.
+    let id = nimbra.update(cx, |n, _| {
+        let id = n.account_id.clone();
+        let account = n.settings.accounts.iter_mut().find(|a| a.id == id);
+        let account = account.expect("the account shown");
+        account
+            .add_alias("team@example.com", "Team")
+            .expect("an alias");
+        let signatures = [
+            ("me@example.com", "From me"),
+            ("team@example.com", "From the team"),
+        ];
+        for (address, text) in signatures {
+            let html = format!("<div>{text}</div>");
+            n.settings.import_gmail_signature(&id, address, &html);
+        }
+        id
+    });
+    // t1, sent to the alias.
+    nimbra.update(cx, |n, cx| {
+        assert!(n.open_listed(&id, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| {
+        let person = |address: &str| mail::Person {
+            name: String::new(),
+            address: address.to_string(),
+        };
+        let header = &mut n.mails[n.selected].header;
+        header.from = person("t1@example.com");
+        header.to = vec![person("team@example.com")];
+        header.cc = Vec::new();
+        cx.notify();
+    });
+    let from = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let composer = n.compose.as_ref().expect("a composer");
+            let signature = composer.signature.as_ref().map(|(_, html)| html.clone());
+            let address = composer.from.as_ref().map(|p| p.address.clone());
+            (address, signature.unwrap_or_default())
+        })
+    };
+
+    // A forward starts from the account's own address; switched to Reply, it is from the
+    // alias the message was sent to, with the alias's signature, as R would have made it.
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    let (address, signature) = from(cx);
+    assert_eq!(address, None);
+    assert!(signature.contains("From me"), "{signature}");
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let (address, signature) = from(cx);
+    assert_eq!(address.as_deref(), Some("team@example.com"));
+    assert!(signature.contains("From the team"), "{signature}");
+
+    // From picked by hand stays through Forward and back to Reply.
+    nimbra.update(cx, |n, cx| n.set_compose_account(id.clone(), None, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let (address, signature) = from(cx);
+    assert_eq!(address, None);
+    assert!(signature.contains("From me"), "{signature}");
 }
 
 #[test]
