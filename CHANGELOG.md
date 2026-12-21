@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.80] - 2026-12-21
 
 ### New
 - **Pick the colour of a sender's initials.** Click the initials of someone with no photo in an open email to choose the colour behind them, from the same colours as Spaces, or go back to Automatic. Every email from them shows it. Your own account's initials have an Avatar color setting in Settings › Accounts. Thanks, [kwinchester531](https://github.com/kwinchester531).
