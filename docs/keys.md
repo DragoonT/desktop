@@ -104,6 +104,20 @@ Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`.
 | `⌘H` | Hide Nimbra |
 | `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |
 
+### Search in Settings
+
+Settings opens on the section list, where `↑` and `↓` move through the sections and `↵` or `→` opens one.
+Press `⌘F` (`Ctrl+F` on Windows and Linux) anywhere in Settings to search, or `⇧⇥` from the section list.
+In the search field, `↓` goes to the first result, or to the first section when the field is empty. `↑` and
+`↓` move through the results, and `↑` from the first one goes back to the field. `↵` jumps to the result
+picked (the first one from the field) without changing the setting. `esc` clears the search and goes back
+to the section list.
+
+Search finds a setting by its name, its section, its explanation or a related word, in your language and in
+English. For a setting that depends on another control, search can take you to its parent, such as
+**Density** for two-line previews. For account settings, use the highlighted pencil to open the account.
+You can also search for a keyboard shortcut by its action name.
+
 ## Always the same
 
 These keys can't be changed, and no shortcut can take them.

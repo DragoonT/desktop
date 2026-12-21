@@ -2,7 +2,8 @@
 //! Shift-Tab go through every control in order, Return or Space presses the focused one
 //! (GPUI clicks a focused element on either), the arrows move through the sections, a
 //! segmented choice's options, a list and a row to reorder, and the page keys jump between
-//! sections (⌘1-9 and ⌘[ ⌘] on a Mac; Ctrl+1-9, Ctrl+Tab and Ctrl+Page Up/Down elsewhere).
+//! sections (⌘1-9 and ⌘[ ⌘] on a Mac; Ctrl+1-9, Ctrl+Tab and Ctrl+Page Up/Down elsewhere),
+//! and ⌘F (Ctrl+F elsewhere) goes to the search field above the sections.
 //!
 //! Each control is a stop: a focus handle kept per control (`Stops`), so the focus stays on
 //! it from one frame to the next and can be given back to it (after a dialog, say). The
@@ -48,6 +49,8 @@ actions!(
         ListDown,
         /// Return or Space in an open list: the item picked.
         ListChoose,
+        /// ⌘F or Ctrl+F anywhere in Settings: into the search field above the sections.
+        FocusSearch,
     ]
 );
 
@@ -79,6 +82,8 @@ pub(crate) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("down", ListDown, list),
         KeyBinding::new("enter", ListChoose, list),
         KeyBinding::new("space", ListChoose, list),
+        // ⌘ on a Mac, Ctrl elsewhere.
+        crate::shortcuts::fixed("secondary-f", FocusSearch, settings),
     ];
     let (modifier, platform): (&str, &[(&str, bool)]) = if cfg!(target_os = "macos") {
         ("cmd", &[("cmd-]", true), ("cmd-[", false)])
@@ -137,6 +142,12 @@ pub(super) struct Stop {
 }
 
 impl Stop {
+    /// A disabled control can be revealed by search but stays out of the Tab order.
+    pub(super) fn tab_stop(mut self, enabled: bool) -> Self {
+        self.focus = self.focus.tab_stop(enabled);
+        self
+    }
+
     /// The ring's corners for a control with these (a switch's 10.5, say).
     pub(super) fn round(mut self, radius: f32) -> Self {
         self.radius = radius;
@@ -180,6 +191,12 @@ impl Stops {
     /// The focused control is brought into view at the next frame (the keyboard moved to it).
     pub(super) fn reveal(&self) {
         self.reveal.set(true);
+    }
+
+    /// Only the focused control's layout clears the reveal request.
+    #[cfg(test)]
+    pub(super) fn revealed(&self) -> bool {
+        !self.reveal.get()
     }
 
     /// An empty layer over a control (a text field, which is not a `Stop`) that scrolls it into
@@ -290,14 +307,17 @@ fn layer(
             }
             offset.y = offset.y.min(px(0.));
             scroll.set_offset(offset);
-            window.refresh();
+            // A refresh during prepaint is ignored. Draw the new offset next frame.
+            window.request_animation_frame();
         },
         move |bounds, _, window, _| {
             let Some(ring) = ring else { return };
             if !keyboard_focus() || !painted.is_focused(window) {
                 return;
             }
-            let gap = to_screen(2.);
+            // On the control's edge, no gap: the ring follows its shape exactly, as the
+            // search field's own focused edge does.
+            let gap = px(0.);
             let width = to_screen(2.);
             // The control's own corners, no rounder than half its height (a pill's).
             let half = bounds.size.height.min(bounds.size.width) / 2.;
