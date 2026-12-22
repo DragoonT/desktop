@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.82] - 2026-12-22
 
 ### New
 - **Assistants know which email you mean.** Ask Claude or another assistant to "summarize this", "reply to this email" or "archive these", and it asks Nimbra what you have open: the conversation in the window you used last, and the ones you picked in the list. No more searching for it or pasting a link. Nimbra only answers at the moment it's asked, never follows what you open, and only names conversations in accounts you let assistants read. Thanks, [ngres](https://github.com/ngres), for the idea.
