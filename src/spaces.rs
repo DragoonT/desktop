@@ -1043,6 +1043,19 @@ impl Nimbra {
                 .when(keyed == Some(i), |d| {
                     d.when(!shown, |d| d.bg(hover))
                         .child(super::list::cursor_ring(t, ITEM_RADIUS))
+                        .child(super::keyboard_menus::keyed_place(
+                            super::keyboard_menus::Keyed::Space(i),
+                        ))
+                })
+                // Its menu from a screen reader, as from Shift+F10 (`keyboard_menus`).
+                .map(|d| {
+                    super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                        this.open_space_menu_by_keys(i, window, cx)
+                    })
+                })
+                // The keys on it: what a screen reader is told has the focus.
+                .when(keyed == Some(i) && self.sidebar_claims_focus(), |d| {
+                    d.aria_active_descendant()
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.switch_space(&id, cx)))
                 .on_mouse_down(
@@ -1152,8 +1165,10 @@ impl Nimbra {
                     .group_hover("space-new", move |s| s.text_color(text2)),
             )
             .role(gpui::Role::Button)
-            .aria_label(t!("spaces-new"))
-            .tooltip(tip(t.dark, t!("spaces-new"), ""))
+            .when(keyed && self.sidebar_claims_focus(), |d| {
+                d.aria_active_descendant()
+            })
+            .labelled_tip(t.dark, t!("spaces-new"), "")
             .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet(None, cx)))
     }
 

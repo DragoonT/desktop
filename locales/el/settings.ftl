@@ -16,6 +16,7 @@ settings-tab-assistants = Βοηθοί MCP
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες
 settings-tab-diagnostics = Διαγνωστικά
+settings-sections-a11y = Ενότητες ρυθμίσεων
 
 settings-cancel = Ακύρωση
 
@@ -247,9 +248,15 @@ settings-custom-low-contrast = Κάποιο κείμενο ίσως διαβάζ
 settings-custom-send = Αποστολή
 settings-interface-size = Μέγεθος περιβάλλοντος
 settings-interface-size-detail = Όλα όσα υπάρχουν στα παράθυρα του Nimbra ({ -alt }{ -mod }+ και { -alt }{ -mod }−)
+settings-follow-text-size = Ακολούθηση μεγέθους κειμένου συστήματος
+settings-follow-text-size-detail = Το μέγεθος περιβάλλοντος μεγαλώνει με το μέγεθος κειμένου που ορίζεται στις ρυθμίσεις προσβασιμότητας του συστήματος
 settings-text-size = Μέγεθος κειμένου μηνυμάτων
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Το κείμενο των email σας: { $size } ({ -mod }+ και { -mod }−)
+settings-contrast = Αντίθεση
+settings-contrast-detail = Η αυξημένη σχεδιάζει κείμενο και περιγράμματα πιο έντονα. Το Σύστημα ακολουθεί τις ρυθμίσεις προσβασιμότητας του συστήματος.
+settings-contrast-system = Σύστημα
+settings-contrast-increased = Αυξημένη
 settings-scrollbars = Εμφάνιση γραμμών κύλισης
 settings-scrollbars-detail = Μια γραμμή δίπλα σε κάθε λίστα και email που κυλά, για να βλέπετε πού βρίσκεστε και να τη σύρετε.
 settings-app-icon = Εικονίδιο εφαρμογής
@@ -435,6 +442,7 @@ settings-signature-delete = Διαγραφή υπογραφής
 settings-signature-text = Κείμενο
 settings-signature-html = HTML
 settings-signature-preview = Προεπισκόπηση
+settings-signature-mode-a11y = Μορφή υπογραφής
 settings-signature-text-hint = Μορφοποίηση όπως σε μήνυμα: { -mod }B, { -mod }I, { -mod }U και { -mod }K για συνδέσμους.
 settings-signature-html-hint = Τα σενάρια, οι φόρμες και οι μη ασφαλείς σύνδεσμοι αφαιρούνται κατά την αποθήκευση.
 settings-signature-preview-hint = Οι εικόνες φυλάσσονται σε αυτόν τον { -device }.
