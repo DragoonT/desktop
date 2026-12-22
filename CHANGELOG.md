@@ -11,6 +11,7 @@
 ### Fixed
 - **Add account fits a narrow window.** In a narrow tile of a tiling window manager, the first-run screen's Google, Microsoft and Another address cards ran past both sides of the window, and the Add account sheet was cut off at its edges, Make an app password running out of Gmail's box. The cards and the sheet now take the width there is, a card's description wraps onto up to three lines before it ends in "…", and a button's words end in "…" when they don't fit.
 - **Long names in the email list end in an ellipsis.** When a sender's name or a subject didn't fit its row, such as while the quick actions show under the pointer, it was cut off sharply mid-letter. It now ends in "…".
+- **Chinese and other non-Latin subjects from some websites show correctly.** Some sites send a subject and sender name in Unicode but mark them as Western European text, so Chinese, Japanese, Korean, Russian or Arabic showed as strings like "é‚®ç®±". Nimbra now reads them as they were written. Mail downloaded before keeps the text it had: remove the account and add it again to download it afresh.
 
 ## [0.1.81] - 2026-12-22
 
