@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.81] - 2026-12-22
 
 ### New
 - **Fold the sidebar's sections from the keyboard.** The arrow keys now also stop on a section's title, such as Mailbox or Labels, and Return folds its rows away or brings them back.
