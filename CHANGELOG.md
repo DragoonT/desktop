@@ -1,6 +1,6 @@
 # Nimbra changelog
 
-## [Unreleased]
+## [0.1.83] - 2026-12-23
 
 ### New
 - **Sign and encrypt mail with OpenPGP.** On an account's page in Settings, create a key in one press, or import yours (an .asc, .gpg or .key file; its passphrase is asked only if it has one, once). New messages can then be signed, encrypted, or both, with the same switches beside the paperclip as S/MIME and defaults for each account; an account with both picks which one new mail uses. Signed mail you get shows the seal by the sender with the key's fingerprint in its tooltip, and mail encrypted for you opens as any other. Export your public key, back up your secret key, and see the keys Nimbra has for the people you write to in Settings › Accounts, where you can import one, compare its fingerprint and mark it verified. Nothing changes for an account without a key.
