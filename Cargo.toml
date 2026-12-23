@@ -214,4 +214,4 @@ accesskit_atspi_common = { path = "third_party/gpui/accesskit_atspi_common" }
 # than 32 levels deep refused, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep its
 # rev on nimbra-core's tag's commit. Drop it once the imap crate uses an imap-proto that
 # does all four.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "0ae88b3c769a68e082e4466e5b16aa5272facb00" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "aec5f374a4b667aa57acc97287a35d179d20c809" }
