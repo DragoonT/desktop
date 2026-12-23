@@ -1009,7 +1009,7 @@ impl Nimbra {
                                 && !this.mails[row].loaded
                             {
                                 this.mails[row].fill(messages);
-                                this.keep_loaded(&account, this.mails[row].row.clone());
+                                this.keep_loaded(&account, &this.mails[row]);
                                 filled += 1;
                             }
                         }
@@ -1438,6 +1438,7 @@ impl Nimbra {
             .zip(&self.done)
             .filter(|(_, done)| !**done)
             .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
+            .take(listing::KEEP_THREADS)
             .map(|(mail, _)| super::outgoing::kept_row(&mail.row))
             .collect();
         let rows = listing::kept(keepable.iter().map(|row| &**row));
@@ -3622,7 +3623,7 @@ impl Nimbra {
                         if let Some(row) = this.row_of(&id, &account) {
                             this.mails[row].fill(messages);
                             this.open_found(row);
-                            this.keep_loaded(&account, this.mails[row].row.clone());
+                            this.keep_loaded(&account, &this.mails[row]);
                             this.persist(cx);
                         } else if let Some(mail) = this.cache.values_mut().flatten().find(|m| {
                             m.id.as_deref() == Some(id.as_str())
@@ -3633,7 +3634,7 @@ impl Nimbra {
                             // when it is left again (`listed_light`).
                             mail.fill(messages);
                             let row = mail.row.clone();
-                            this.keep_loaded(&account, row);
+                            this.keep_loaded(&account, &row);
                         }
                         cx.notify();
                     }
@@ -3706,15 +3707,11 @@ impl Nimbra {
             return;
         }
         let account = self.account_of(&self.mails[index]).to_string();
-        // `reflect` keeps no HTML of a thread the store has: copied without it.
-        let mail = if self.store_has(&account, &self.mails[index]) {
-            let html = self.mails[index].row.html.take();
-            let mail = self.mails[index].clone();
-            self.mails[index].row.html = html;
-            mail
-        } else {
-            self.mails[index].clone()
-        };
+        let mut mail = self.mails[index].clone();
+        // `reflect` keeps no HTML of a thread the store has.
+        if mail.html.is_some() && self.store_has(&account, &mail) {
+            mail.html = None;
+        }
         self.reflect(&account, &mail, change);
         self.sync_thread(client, account, id, change, removed, cx);
     }
@@ -4675,7 +4672,7 @@ fn records_answered<S>(
                 mails
                     .iter()
                     .filter(|mail| !mail.id.as_deref().is_some_and(super::composer::made_up))
-                    .map(|mail| &mail.row),
+                    .map(|mail| &*mail.row),
             );
             Some((store, record, rows))
         })
