@@ -1181,6 +1181,7 @@ impl Nimbra {
                     account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
                     history: false,
                     images: trusted(&other.header),
+                    ahead: true,
                 });
             }
         }

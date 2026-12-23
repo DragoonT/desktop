@@ -109,6 +109,23 @@ pub struct Wanted<'a> {
     pub images: bool,
     /// Shown as in the light theme whatever the app's (`Nimbra::light_shown`).
     pub light: bool,
+    /// Of a conversation beside the open one, loaded ahead so that moving to it shows it at
+    /// once: not opened, so the open one's images setting is not its own. Its remote images
+    /// (tracking pixels among them) load only by its sender (`images`), the rest once it
+    /// is opened and shown again with its own.
+    pub ahead: bool,
+}
+
+impl Wanted<'_> {
+    /// Its own look: the thread's, with its images let in when its sender is trusted (and
+    /// left out while it is only loaded ahead), and light when asked to be.
+    fn look(&self, look: Look) -> Look {
+        Look {
+            images: (look.images && !self.ahead) || self.images,
+            dark: look.dark && !self.light,
+            darkened: look.darkened && !self.light,
+        }
+    }
 }
 
 pub enum Event {
@@ -717,24 +734,17 @@ impl MailViews {
             .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.loaded.get()))
             // Nor while last time's picture is still under the open one (its first paint).
             || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
-        for Wanted {
-            key,
-            html,
-            open,
-            latest,
-            account: own,
-            history,
-            images,
-            light,
-        } in wanted
-        {
-            // This message's own look: the thread's, with its images let in when its sender
-            // is trusted, and light when asked to be.
-            let look = Look {
-                images: look.images || images,
-                dark: look.dark && !light,
-                darkened: look.darkened && !light,
-            };
+        for want in wanted {
+            let look = want.look(look);
+            let Wanted {
+                key,
+                html,
+                open,
+                latest,
+                account: own,
+                history,
+                ..
+            } = want;
             let slot = match self.slots.get(&key) {
                 Some(slot) => slot.clone(),
                 None if !open && open_loading => {
@@ -1310,6 +1320,7 @@ pub fn wanted<'a>(
                     account: None,
                     images,
                     light,
+                    ahead: false,
                 })
         })
         .collect()
@@ -1614,6 +1625,37 @@ mod tests {
         .map(|w| w.images)
         .collect();
         assert_eq!(images, [false, true, false]);
+    }
+
+    #[test]
+    fn a_conversation_loaded_ahead_loads_no_images_its_sender_does_not_allow() {
+        let thread = Look {
+            images: true,
+            dark: false,
+            darkened: false,
+        };
+        let want = |ahead, images| Wanted {
+            key: "k".into(),
+            html: "",
+            open: false,
+            latest: true,
+            account: None,
+            history: false,
+            images,
+            light: false,
+            ahead,
+        };
+        // Beside the open one: the open one's images setting is not its own.
+        assert!(!want(true, false).look(thread).images);
+        // Its sender's images always load, opened or not.
+        assert!(want(true, true).look(thread).images);
+        // In the open conversation, the thread's setting holds.
+        assert!(want(false, false).look(thread).images);
+        let held = Look {
+            images: false,
+            ..thread
+        };
+        assert!(!want(false, false).look(held).images);
     }
 
     #[test]
