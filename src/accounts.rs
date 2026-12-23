@@ -939,14 +939,7 @@ impl Nimbra {
         self.close_undo(cx);
         // What is being written is saved to its account's Drafts.
         self.close_compose(cx);
-        // What is still finishing in the background stays with the account it is from.
-        for (_, composer) in &mut self.parked {
-            let from = composer
-                .account
-                .take()
-                .unwrap_or_else(|| self.account_id.clone());
-            composer.account = (from != id).then_some(from);
-        }
+        self.keep_composers_accounts(&id);
         // Every account's mailboxes (All inboxes, and every account's Sent, Trash…) are the
         // same whichever account is shown: they outlive a switch, so that they do not load
         // again each time. Not for an account being added (its mail is not in them), and

@@ -1801,10 +1801,14 @@ impl Nimbra {
             return;
         }
         self.open_compose_from(ComposeKind::New, None, cx);
+        // From one of that account's own addresses: the one it opened with can be an alias
+        // of the account shown, which this list has never seen.
+        let from = self.new_message_from(account.as_deref().unwrap_or(&self.account_id));
         let Some(composer) = &mut self.compose else {
             return;
         };
         composer.account = account;
+        composer.from = from;
         composer
             .to
             .update(cx, |input, cx| input.set(mail.to, usize::MAX, cx));
@@ -7879,6 +7883,43 @@ mod tests {
             (composer.rich, composer.typed(cx))
         });
         assert_eq!(typed, (false, "Remove me".to_string()));
+    }
+
+    #[test]
+    fn an_unsubscribe_message_is_from_the_account_the_list_writes_to() {
+        use crate::app::app_tests::{launched_with, undo_time, wait};
+        use nimbra_core::testing::Fake;
+        let mut app = gpui::TestAppContext::single();
+        let work = Fake::new("me@work.example");
+        let home = Fake::new("me@home.example");
+        let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+        wait(cx, std::time::Duration::from_secs(20));
+        nimbra.update(cx, |nimbra, cx| {
+            let account = nimbra.settings.accounts.iter_mut().find(|a| a.id == ids[0]);
+            account.unwrap().aliases.push(crate::settings::Alias {
+                address: "private@work.example".into(),
+                name: "Work Me".into(),
+                source: nimbra_core::settings::AliasSource::Gmail,
+                relay: String::new(),
+                reply_to: String::new(),
+                gmail_default: true,
+                gmail_signature: String::new(),
+            });
+            let link = "mailto:leave@list.example?subject=unsubscribe";
+            nimbra.unsubscribe(link, Some(ids[1].clone()), None, cx)
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |nimbra, cx| nimbra.send_mail(cx));
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo + std::time::Duration::from_secs(2));
+        assert!(work.sent.lock().unwrap().is_empty());
+        let sent = home.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        let from = sent[0].from.as_ref().map(|from| from.address.as_str());
+        assert!(
+            from.is_none_or(|from| from == "me@home.example"),
+            "{from:?}"
+        );
     }
 
     fn from(address: &str, authenticity: mail::Authenticity) -> Header {
