@@ -120,7 +120,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <style>{}</style><style>{DEFAULTS}</style>{head}{}",
         geist(),
-        without_links(&nimbra_core::rich::link_bare_urls(body))
+        without_loading_tags(&nimbra_core::rich::link_bare_urls(body))
     )
 }
 
@@ -161,25 +161,42 @@ pub(crate) fn right_of(seen: (f32, f32, f32, f32), left: f32) -> (f32, f32, f32,
     (from, y, (x + w - from).max(0.), h)
 }
 
-/// The mail with each `<link` start tag renamed to `<meta`, which is also empty, also allowed
-/// in the head, and ignores `rel` and `href`. Nothing is lost, as the policy blocks all a
-/// link could load. No parser is needed: a tag's name can only be written out literally
-/// (entities and NULs cannot spell one), in any letter case.
-pub(crate) fn without_links(html: &str) -> String {
+/// The mail with the tags that load something of their own renamed to ones that load
+/// nothing: `<link` to `<meta`, which is also empty, also allowed in the head, and ignores
+/// `rel` and `href`; `<embed`, `<object`, `<iframe` and the like, which WebKit's PDF and 3D
+/// viewers fetched from the sender's server with images blocked, to `<meta` or `<span`.
+/// Nothing is lost, as the policy blocks all of them. No parser is needed: a tag's name can
+/// only be written out literally (entities and NULs cannot spell one), in any letter case.
+pub(crate) fn without_loading_tags(html: &str) -> String {
+    const RENAMED: [(&str, &str); 7] = [
+        ("link", "meta"),
+        ("embed", "meta"),
+        ("frame", "meta"),
+        ("object", "span"),
+        ("iframe", "span"),
+        ("model", "span"),
+        ("portal", "span"),
+    ];
     let mut out = String::with_capacity(html.len());
     let mut done = 0;
     for (at, _) in html.match_indices('<') {
-        let tag = &html.as_bytes()[at + 1..];
-        if tag.len() >= 4
-            && tag[..4].eq_ignore_ascii_case(b"link")
-            && matches!(
-                tag.get(4),
-                None | Some(b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'/' | b'>')
-            )
-        {
-            out.push_str(&html[done..at]);
-            out.push_str("<meta");
-            done = at + 5;
+        let start = match html.as_bytes().get(at + 1) {
+            Some(b'/') => at + 2,
+            _ => at + 1,
+        };
+        let tag = &html.as_bytes()[start..];
+        let renamed = RENAMED.iter().find(|(name, _)| {
+            tag.len() >= name.len()
+                && tag[..name.len()].eq_ignore_ascii_case(name.as_bytes())
+                && matches!(
+                    tag.get(name.len()),
+                    None | Some(b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'/' | b'>')
+                )
+        });
+        if let Some((name, instead)) = renamed {
+            out.push_str(&html[done..start]);
+            out.push_str(instead);
+            done = start + name.len();
         }
     }
     out.push_str(&html[done..]);
@@ -691,6 +708,47 @@ mod tests {
         ));
     }
 
+    /// WebKit's PDF and 3D viewers fetched what these name from the sender's server, the
+    /// policy and blocked images notwithstanding.
+    #[test]
+    fn tags_that_load_a_viewer_are_inert() {
+        for (tag, left) in [
+            (
+                "<embed src=https://t.example/a.pdf>",
+                "<meta src=https://t.example/a.pdf>",
+            ),
+            (
+                "<OBJECT data=https://t.example/a.pdf>Hi</Object>",
+                "<span data=https://t.example/a.pdf>Hi</span>",
+            ),
+            (
+                "<iframe/src=//t.example>a</iframe\n>",
+                "<span/src=//t.example>a</span\n>",
+            ),
+            ("<frame src=//t.example>", "<meta src=//t.example>"),
+            (
+                "<model><source src=//t.example/a.usdz></model>",
+                "<span><source src=//t.example/a.usdz></span>",
+            ),
+            (
+                "<portal src=//t.example></portal>",
+                "<span src=//t.example></span>",
+            ),
+            ("</object", "</span"),
+        ] {
+            assert_eq!(without_loading_tags(tag), left);
+        }
+        for same in [
+            "<objects>",
+            "<frameset>",
+            "<embedded>",
+            "</models>",
+            "< object>",
+        ] {
+            assert_eq!(without_loading_tags(same), same);
+        }
+    }
+
     #[test]
     fn link_tags_are_inert() {
         for tag in [
@@ -715,7 +773,7 @@ mod tests {
             "</p>",
             "<p>héllo</p>",
         ] {
-            assert_eq!(without_links(same), same);
+            assert_eq!(without_loading_tags(same), same);
         }
     }
 
