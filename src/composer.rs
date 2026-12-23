@@ -1754,7 +1754,10 @@ impl Nimbra {
                 .unwrap_or_default();
             let this = cx.entity().downgrade();
             let serial = composer.serial;
-            crate::signature_images::ensure(sources, cx, move |cx| {
+            crate::signature_images::ensure(sources, cx, move |arrived, cx| {
+                if !arrived {
+                    return;
+                }
                 this.update(cx, |this, cx| {
                     if let Some(composer) = this.composer_mut(serial) {
                         composer.show_signature = true;
