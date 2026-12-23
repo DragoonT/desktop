@@ -46,6 +46,7 @@
 - **With remote images off, an email can no longer reach its sender through a PDF or 3D viewer.** Tags such as embed, object and iframe loaded what they named from the sender's server on macOS, which told them you had opened it. They now load nothing. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **An email can no longer pass for your words to an assistant.** An email could end the mark that tells assistants its text came from the sender, and some hidden characters got through. Both are now stopped. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The sheet that sends for an assistant shows all it sends.** It left out everything after a line that looked like a quote and cut long text at 1,200 characters, yet all of it went out. It now shows the whole text, quote included. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **A message you schedule goes out as you left it.** An assistant could still change a draft it wrote after you chose Send later, and its new text and recipients went out at the time you set. Assistants can no longer change, delete or send it until you cancel the schedule. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.82] - 2026-12-22
 

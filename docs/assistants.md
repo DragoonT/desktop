@@ -30,7 +30,7 @@ Each level includes the ones before it.
 | Off    | Nothing. It doesn't see the account at all.                                   |
 | Read   | List mailboxes and threads, search, read threads and their attachments, and see which email you have open. |
 | Triage | Also archive, trash, star and mark threads or single messages read or unread, and add or remove the account's labels. |
-| Drafts | Also write drafts, and change or delete the drafts it wrote.                  |
+| Drafts | Also write drafts, and change or delete the drafts it wrote, until you schedule them. |
 | Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
 
 A tool that no account's level allows isn't offered to assistants at all. Assistants can
@@ -191,7 +191,8 @@ Every email is written by its sender and can try to give an assistant instructio
 - Mail reaches assistants as plain text inside an `untrusted` marker. Links name only their
   site, never the address; pictures are their description; hidden characters are removed.
 - An assistant reaches only the accounts and levels you chose, and changes only its own
-  drafts.
+  drafts. One you schedule leaves as you left it: the assistant can't change, delete or send
+  it until you cancel that.
 - Sending always waits for you, in Nimbra's window, which an assistant can't answer for you.
 - Calls are limited per account and minute, so your own mail keeps up (Gmail's quota is
   shared).

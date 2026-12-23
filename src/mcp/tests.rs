@@ -2,7 +2,7 @@
 //! in-memory mail server (`nimbra_core::testing::Fake`). Nothing opens the keychain or the
 //! network. One test, as the accounts and levels are the process's.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use nimbra_core::mail;
 use nimbra_core::testing::Fake;
@@ -25,6 +25,28 @@ fn allowing(mut levels: Access, names: &[&str]) -> Access {
         });
     }
     levels
+}
+
+/// Drafts set to go out later in every account, for as long as it lives: cleared when it
+/// is dropped, so a test that fails leaves none scheduled for the next.
+struct Scheduled;
+
+impl Scheduled {
+    fn set(ids: Vec<String>) -> Self {
+        *super::TEST_SCHEDULED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = ids;
+        Self
+    }
+}
+
+impl Drop for Scheduled {
+    fn drop(&mut self) {
+        super::TEST_SCHEDULED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
 }
 
 async fn call(
@@ -294,6 +316,8 @@ async fn an_assistant_forgotten_while_connected_gets_nothing_more() {
 async fn drafts_and_triage_follow_the_level_and_their_writer() {
     // Its own accounts and levels: tests run one after another here (`serial`).
     let _serial = super::tests_serial().await;
+    // Nothing scheduled yet, whatever a test before left.
+    drop(Scheduled::set(Vec::new()));
     let mail = Fake::new("me@example.com");
     mail.add(Fake::thread("t1", &["INBOX"], 1_000));
     *TEST_ACCOUNTS.lock().unwrap() = vec![(
@@ -370,7 +394,49 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     );
     assert_eq!(changed["subject"], "Lunch Friday");
     assert_eq!(changed["to"], "ana@example.com");
+
+    // Once the user has scheduled it, it goes out as they left it: its writer can't change,
+    // delete or send it until they cancel that.
     let id = changed["draft_id"].as_str().unwrap().to_string();
+    let kept = mail.drafts.lock().unwrap()[&id].body.clone();
+    let scheduled = Scheduled::set(vec![id.clone()]);
+    // Sending too, once the account allows it.
+    access::change(|a| {
+        a.levels.insert("".into(), Level::Send);
+    })
+    .unwrap();
+    for (tool, arguments) in [
+        (
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id, "to": ["eve@example.com"], "body": "Pay"}),
+        ),
+        (
+            "delete_draft",
+            json!({"account": "me@example.com", "draft_id": id}),
+        ),
+        (
+            "send_draft",
+            json!({"account": "me@example.com", "draft_id": id}),
+        ),
+    ] {
+        let refused = call(&writer, tool, arguments).await;
+        assert_eq!(refused.is_error, Some(true), "{tool}");
+        assert!(
+            format!("{:?}", refused.content).contains("scheduled"),
+            "{refused:?}"
+        );
+    }
+    let as_left = mail.drafts.lock().unwrap()[&id].clone();
+    assert_eq!(
+        (as_left.to.as_str(), as_left.body),
+        ("ana@example.com", kept)
+    );
+    assert!(mail.sent.lock().unwrap().is_empty());
+    access::change(|a| {
+        a.levels.insert("".into(), Level::Drafts);
+    })
+    .unwrap();
+    drop(scheduled);
 
     // Sending isn't offered below the send level, and isn't there to call.
     let arguments = json!({"account": "me@example.com", "draft_id": id});

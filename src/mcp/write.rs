@@ -865,6 +865,10 @@ impl Tools {
                 input.add_attachments.as_deref().unwrap_or_default(),
             )
             .await?;
+            // Asked again: the user may have scheduled it while it was read.
+            let linked = self
+                .own_draft(&input.account, &input.draft_id, Level::Drafts)
+                .await?;
             let client = linked.client.clone();
             let (id, saving) = (input.draft_id.clone(), out.clone());
             let saved = blocking(move || client.save_draft(Some(&id), &saving)).await?;
@@ -970,7 +974,8 @@ impl Tools {
 }
 
 impl Tools {
-    /// The account, if it allows `needed` and the draft is one this assistant wrote there.
+    /// The account, if it allows `needed` and the draft is one this assistant wrote there,
+    /// not set to go out later: what the user scheduled leaves as they left it.
     async fn own_draft(
         &self,
         email: &str,
@@ -982,6 +987,11 @@ impl Tools {
         if !wrote {
             return Err(format!(
                 "draft {draft_id} isn't one this assistant wrote: it can only change, delete or send its own"
+            ));
+        }
+        if linked.scheduled.iter().any(|id| id == draft_id) {
+            return Err(format!(
+                "the user has scheduled draft {draft_id} to be sent: they have to cancel that in Nimbra before it can be changed"
             ));
         }
         Ok(linked)

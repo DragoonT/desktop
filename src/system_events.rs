@@ -613,7 +613,11 @@ impl Nimbra {
                 cx.notify();
             }
             Event::McpAccounts(answer) => {
-                let linked = crate::mcp::linked(&self.settings, |id| self.client_for(Some(id)));
+                let linked = crate::mcp::linked(
+                    &self.settings,
+                    |id| self.client_for(Some(id)),
+                    |id| self.leaving_later(id),
+                );
                 let _ = answer.send(linked);
             }
             Event::McpOnScreen(answer) => {
@@ -1870,6 +1874,45 @@ mod window_tests {
         let linked = answer.try_recv().expect("answered").expect("an answer");
         let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
         assert_eq!(emails, ["me@example.com"]);
+    }
+
+    #[test]
+    fn an_assistant_hears_which_drafts_the_user_scheduled() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let scheduled = |cx: &mut gpui::VisualTestContext| {
+            let (tell, mut answer) = futures::channel::oneshot::channel();
+            event(&nimbra, cx, Event::McpAccounts(tell));
+            let linked = answer.try_recv().expect("answered").expect("an answer");
+            linked[0].scheduled.clone()
+        };
+        assert!(scheduled(cx).is_empty());
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_compose(ComposeKind::New, cx);
+            let composer = nimbra.compose.as_mut().expect("a composer");
+            composer.chips[0].push("sam@example.com".into());
+            composer
+                .subject
+                .clone()
+                .update(cx, |input, cx| input.set("Offer".into(), usize::MAX, cx));
+        });
+        let at = chrono::Utc::now().timestamp_millis() + 3_600_000;
+        nimbra.update(cx, |nimbra, cx| nimbra.schedule_send(at, cx));
+        // The list is written on a thread of its own: it takes the time it takes.
+        let mut waiting: Vec<String> = Vec::new();
+        for _ in 0..1_000 {
+            crate::app::app_tests::wait(cx, std::time::Duration::from_millis(10));
+            waiting = nimbra.read_with(cx, |nimbra, _| {
+                let drafts = nimbra.scheduled.iter().map(|s| s.draft_id.clone());
+                drafts.collect()
+            });
+            if !waiting.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(scheduled(cx), waiting);
     }
 
     /// What an assistant is told is on screen (`get_open`): (thread, subject) open, whether

@@ -925,6 +925,7 @@ mod tests {
             account: serde_json::from_value(serde_json::json!({"id": id, "email": email}))
                 .expect("an account"),
             settings: Default::default(),
+            scheduled: Vec::new(),
         }
     }
 
