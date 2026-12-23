@@ -40,6 +40,7 @@
 - **Arrow keys move one option at a time in the Snooze menu on a Mac.** Up and Down skipped every other option, so the highlight seemed to jump around, and Esc in Pick a date closed the menu instead of going back to the quick times. Thanks, [cmer](https://github.com/cmer).
 - **Your other inboxes keep checking while one catches up.** With several accounts, one still sending changes you made offline, or a slow server, could hold up new mail and alerts in your other inboxes. Each account now checks on its own. Thanks, [MDrueke](https://github.com/MDrueke).
 - **Mail you trash or archive from its notification stays gone.** For an account you weren't looking at, new mail trashed or archived from its notification came back to that account's Inbox, still unread, if you opened it within a couple of minutes. It now leaves the list and the unread count at once. Thanks, [Overvault-64](https://github.com/Overvault-64).
+- **Adding an account no longer sends your password to a mail server that only DNS names.** When an address's domain listed a JMAP server somewhere else, Nimbra signed in to it with your password without saying where. On an unsafe network, someone could answer with a server of their own and get your password this way. Nimbra now names a server of another organization and continues only once you agree to it, and providers whose servers it knows, such as Yahoo and iCloud, are no longer looked up for JMAP. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.82] - 2026-12-22
 

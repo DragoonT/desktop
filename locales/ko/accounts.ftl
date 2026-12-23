@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail은 API 토큰으로 로그인합니다
 accounts-fastmail-body = Fastmail 설정에서 메일 접근 권한과, Nimbra가 보낼 수 있도록 이메일 제출 권한이 있는 토큰을 만드십시오. 암호는 Fastmail에만 남습니다.
 accounts-jmap-title = 이 서버는 JMAP을 지원합니다
 accounts-jmap-body = 암호로 로그인하십시오. 제공업체에서 앱 암호나 API 키를 만들 수 있다면 그것도 사용할 수 있습니다.
+accounts-jmap-foreign = { $asked }의 JMAP 서버로 안내된 { $name }은(는) 다른 조직의 서버입니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 서버일 때만 그 서버로 계속하세요.
 accounts-make-api-token = API 토큰 만들기
 accounts-google-review-title = Google에서 아직 Nimbra를 검토 중입니다
 accounts-google-review-body = 그동안에는 앱 암호로 Gmail을 추가하십시오. 1분 정도 걸리며 2단계 인증이 켜져 있어야 합니다.

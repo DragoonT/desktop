@@ -3560,7 +3560,7 @@ impl SettingsWindow {
             let address = selected.email.clone();
             let found = cx
                 .background_executor()
-                .spawn(async move { crate::jmap::discover(&address) })
+                .spawn(async move { super::add_account::find_jmap(&address) })
                 .await;
             this.update(cx, |this, cx| {
                 let check = match found {

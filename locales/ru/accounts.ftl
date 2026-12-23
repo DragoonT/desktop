@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail входит по API-токену
 accounts-fastmail-body = Создайте токен в настройках Fastmail с доступом к Mail и к Email submission, чтобы Nimbra могла отправлять письма. Ваш пароль остаётся у Fastmail.
 accounts-jmap-title = Этот сервер поддерживает JMAP
 accounts-jmap-body = Войдите с паролем. Если ваш провайдер выдаёт пароли приложений или API-ключи, подойдут и они.
+accounts-jmap-foreign = Сервер JMAP, указанный для { $asked }: { $name }. Он принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим сервером, только если его вам дал провайдер.
 accounts-make-api-token = Создать API-токен
 accounts-google-review-title = Google ещё проверяет Nimbra
 accounts-google-review-body = А пока добавьте Gmail с паролем приложения. Это займёт минуту, нужна включённая двухэтапная аутентификация.

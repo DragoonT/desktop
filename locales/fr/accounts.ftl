@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail se connecte avec un jeton d’API
 accounts-fastmail-body = Créez-en un dans les réglages de Fastmail avec l’accès à Mail, et à Email submission pour que Nimbra puisse envoyer. Votre mot de passe reste chez Fastmail.
 accounts-jmap-title = Ce serveur prend en charge JMAP
 accounts-jmap-body = Connectez-vous avec votre mot de passe. Si votre fournisseur propose des mots de passe d’application ou des clés d’API, ils fonctionnent aussi.
+accounts-jmap-foreign = Le serveur JMAP indiqué pour { $asked } est { $name }, qui appartient à une autre organisation. Quelqu’un se fait peut-être passer pour votre fournisseur afin d’obtenir votre mot de passe. Ne continuez avec ce serveur que si votre fournisseur vous l’a donné.
 accounts-make-api-token = Créer un jeton d’API
 accounts-google-review-title = Google examine encore Nimbra
 accounts-google-review-body = En attendant, ajoutez Gmail avec un mot de passe d’application. Cela prend une minute et nécessite la validation en deux étapes.

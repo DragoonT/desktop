@@ -58,6 +58,7 @@ accounts-fastmail-title = FastmailはAPIトークンでサインインします
 accounts-fastmail-body = Fastmailの設定で、メールへのアクセスと、Nimbraが送信できるようメール送信へのアクセスを付けてトークンを作成してください。パスワードはFastmailの外に出ません。
 accounts-jmap-title = このサーバーはJMAPに対応しています
 accounts-jmap-body = パスワードでサインインしてください。プロバイダがアプリパスワードやAPIキーを発行している場合は、それも使えます。
+accounts-jmap-foreign = { $asked } のJMAPサーバーとして示されているのは、別の組織の { $name } です。誰かがプロバイダーになりすましてパスワードを得ようとしているおそれがあります。プロバイダーから伝えられたサーバーである場合にのみ、そのサーバーで続けてください。
 accounts-make-api-token = APIトークンを作成
 accounts-google-review-title = GoogleはまだNimbraを審査中です
 accounts-google-review-body = それまでは、アプリパスワードでGmailを追加してください。1分ほどで済み、2段階認証プロセスをオンにする必要があります。

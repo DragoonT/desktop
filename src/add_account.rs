@@ -22,7 +22,10 @@ use nimbra_core::accounts::Kind;
 
 #[path = "add_account/convert.rs"]
 mod convert;
+#[path = "add_account/foreign.rs"]
+mod foreign;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
+pub(super) use foreign::find_jmap;
 
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -98,6 +101,9 @@ pub(super) struct AccountSheet {
     /// The address whose JMAP server was turned down for a password ("Use a password
     /// instead"): it stays on the password form.
     chose_password: Option<String>,
+    /// The JMAP server of another organization the user agreed to (`foreign`), and the
+    /// address (lowercased) it is for.
+    agreed: Option<(String, String)>,
     email: Entity<TextInput>,
     password: Entity<TextInput>,
     /// The server fields are shown: nothing was found, or the ones found did not work.
@@ -400,6 +406,7 @@ impl Nimbra {
             fastmail,
             looked_up: None,
             chose_password: None,
+            agreed: None,
             email,
             password,
             manual,
@@ -526,7 +533,8 @@ impl Nimbra {
     /// both, and keeps the account.
     /// The certificate fix shown is picked: the server's name put in its field, or its
     /// certificate trusted, and the account checked again. A name of someone else's is only
-    /// put in its field, its warning left to read: Continue is for the user to press.
+    /// put in its field (or, for JMAP, kept), its warning left to read: Continue is for the
+    /// user to press.
     fn apply_certificate_fix(&mut self, cx: &mut Context<Self>) {
         let Some(sheet) = &mut self.account_sheet else {
             return;
@@ -550,6 +558,12 @@ impl Nimbra {
                     &sheet.smtp_host
                 };
                 field.update(cx, |input, cx| input.set(host, usize::MAX, cx));
+                cx.notify();
+                return;
+            }
+            CertificateFix::UseForeignJmap { host, .. } => {
+                let address = sheet.email.read(cx).text().trim().to_lowercase();
+                sheet.agreed = Some((address, host));
                 cx.notify();
                 return;
             }
@@ -612,6 +626,15 @@ impl Nimbra {
                 cx.notify();
                 return;
             }
+            let agreed = sheet.agreed_host(&email);
+            if let Some(conversion) = &sheet.conversion
+                && let Some(host) =
+                    foreign::unagreed_host(&conversion.server, &email, agreed.as_deref())
+            {
+                sheet.error = Some(foreign::problem(&email, host));
+                cx.notify();
+                return;
+            }
             sheet.busy = true;
             sheet.microsoft = false;
             sheet.error = None;
@@ -622,7 +645,9 @@ impl Nimbra {
                 let address = email.clone();
                 let outcome = cx
                     .background_executor()
-                    .spawn(async move { check_jmap(&address, session, fastmail, &token) })
+                    .spawn(async move {
+                        check_jmap(&address, session, agreed.as_deref(), fastmail, &token)
+                    })
                     .await;
                 this.update(cx, |this, cx| {
                     this.jmap_checked(attempt, email, outcome, cx)
@@ -1061,6 +1086,9 @@ impl Nimbra {
             }
             JmapChecked::NotFound => {
                 sheet.error = Some(t!("accounts-no-jmap").into());
+            }
+            JmapChecked::Foreign(host) => {
+                sheet.error = Some(foreign::problem(&email, host));
             }
             JmapChecked::Failed(why) => {
                 sheet.error = Some(why.into());
@@ -2010,7 +2038,7 @@ fn find_and_check(
         if !jmap_allowed {
             return None;
         }
-        crate::jmap::discover(email)
+        find_jmap(email)
             .ok()
             .flatten()
             .filter(|found| none_typed || !found.fastmail)
@@ -2109,18 +2137,23 @@ enum JmapChecked {
     Works(crate::jmap::Server, String),
     /// The address has no JMAP that can be found.
     NotFound,
+    /// The server found is of another organization, and the user has not agreed to it:
+    /// nothing was sent there.
+    Foreign(String),
     /// The token was refused, or the server could not be reached: why, to show.
     Failed(SharedString),
 }
 
 /// Runs off the main thread: finds the address's JMAP session (unless signing in again
-/// to one, `session`, with the login it had), then checks that the secret opens it, can
+/// to one, `session`, with the login it had), stops at a server of another organization
+/// that is not the one `agreed` to (`foreign`), then checks that the secret opens it, can
 /// send, and sends as the address: Fastmail's API token (`jmap::check_login`), or for any
 /// other server the password or an API key (`jmap::check_password_or_token`; a login of
 /// its own, `jmap::check_password_login`). Network.
 fn check_jmap(
     email: &str,
     session: Option<(String, Option<String>)>,
+    agreed: Option<&str>,
     fastmail: bool,
     secret: &str,
 ) -> JmapChecked {
@@ -2136,8 +2169,11 @@ fn check_jmap(
     };
     let (session, login) = match session {
         Some(kept) => kept,
-        None => match crate::jmap::discover(email) {
-            Ok(Some(found)) => (found.session_url, None),
+        None => match find_jmap(email) {
+            Ok(Some(found)) => match foreign::unagreed_host(&found, email, agreed) {
+                Some(host) => return JmapChecked::Foreign(host),
+                None => (found.session_url, None),
+            },
             Ok(None) => return JmapChecked::NotFound,
             Err(error) => return JmapChecked::Failed(explain_jmap(&error)),
         },
@@ -2192,8 +2228,9 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
     }
 }
 
-/// What the user can do about a certificate a server showed (`tls::CertificateProblem`),
-/// offered as a button under why it failed.
+/// What the user can do about a certificate a server showed (`tls::CertificateProblem`), or
+/// about a JMAP server of another organization (`foreign`), offered as a button under why
+/// it failed.
 #[derive(Clone, Debug, PartialEq)]
 enum CertificateFix {
     /// Reach the server by `host`, a name its certificate is for and of the same
@@ -2208,6 +2245,10 @@ enum CertificateFix {
         host: String,
         asked: String,
     },
+    /// Sign in to the JMAP server `host`, of another organization than the address's domain
+    /// (`asked`), which only DNS names. It can be the company that hosts the mail, or
+    /// anyone on the way, so picking it signs in to nothing either.
+    UseForeignJmap { host: String, asked: String },
     /// Trust the certificate of a program on this computer (Proton Mail Bridge, say), by
     /// its SHA-256 fingerprint.
     Trust {
@@ -2232,6 +2273,11 @@ impl CertificateFix {
                 name = host.clone(),
                 asked = asked.clone()
             ),
+            CertificateFix::UseForeignJmap { host, asked } => t!(
+                "accounts-jmap-foreign",
+                name = host.clone(),
+                asked = asked.clone()
+            ),
             CertificateFix::Trust {
                 host, fingerprint, ..
             } => t!(
@@ -2246,7 +2292,9 @@ impl CertificateFix {
     /// The button's words.
     fn label(&self) -> SharedString {
         match self {
-            CertificateFix::UseHost { host, .. } | CertificateFix::UseForeignHost { host, .. } => {
+            CertificateFix::UseHost { host, .. }
+            | CertificateFix::UseForeignHost { host, .. }
+            | CertificateFix::UseForeignJmap { host, .. } => {
                 t!("accounts-certificate-use-host", name = host.clone())
             }
             CertificateFix::Trust { .. } => t!("accounts-certificate-trust"),
@@ -3360,7 +3408,7 @@ impl Nimbra {
             let address = email.clone();
             let fastmail = cx
                 .background_executor()
-                .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
+                .spawn(async move { find_jmap(&address).ok().flatten() })
                 .await
                 .map(|found| found.fastmail);
             this.update(cx, |this, cx| this.jmap_looked_up(&email, fastmail, cx))
@@ -3600,6 +3648,14 @@ impl AccountSheet {
             order.push(self.other_way.clone());
         }
         order
+    }
+
+    /// The JMAP server of another organization agreed to for `email`, if one was.
+    fn agreed_host(&self, email: &str) -> Option<String> {
+        self.agreed
+            .as_ref()
+            .filter(|(address, _)| *address == email.trim().to_lowercase())
+            .map(|(_, host)| host.clone())
     }
 
     /// Turns the form into the JMAP one (`fastmail`: Fastmail's, with the API token in the
@@ -4327,11 +4383,11 @@ mod tests {
             "The server could not be reached. Check the connection and try again."
         );
         assert!(matches!(
-            check_jmap("jo@fastmail.com", None, true, "  "),
+            check_jmap("jo@fastmail.com", None, None, true, "  "),
             JmapChecked::Failed(_)
         ));
         assert!(matches!(
-            check_jmap("jo@example.org", None, false, ""),
+            check_jmap("jo@example.org", None, None, false, ""),
             JmapChecked::Failed(_)
         ));
     }
@@ -4383,6 +4439,47 @@ mod live {
 mod window_tests {
     use super::*;
     use crate::app::app_tests::{launched_with, server_with};
+
+    /// A server only DNS names is not the user's choice until they made it: its name is
+    /// shown, and nothing goes there before they pick it and then press Continue.
+    #[test]
+    fn a_jmap_server_of_another_organization_waits_for_the_user_to_agree() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        nimbra.update(cx, |n, cx| {
+            n.open_account_sheet(None, cx);
+            n.choose_account(Choice::Other, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input("Ana@Example.com");
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet.use_jmap(false, cx);
+            sheet.busy = true;
+            let attempt = sheet.attempt;
+            n.jmap_checked(
+                attempt,
+                "Ana@Example.com".into(),
+                JmapChecked::Foreign("jmap.mallory.com".into()),
+                cx,
+            );
+            let sheet = n.account_sheet.as_ref().unwrap();
+            let error = sheet.error.as_ref().unwrap();
+            assert!(error.text.contains("jmap.mallory.com"), "{}", error.text);
+            assert!(error.text.contains("example.com"), "{}", error.text);
+            assert_eq!(sheet.agreed_host("ana@example.com"), None);
+            n.apply_certificate_fix(cx);
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(!sheet.busy, "picking the name signs in to nothing");
+            assert!(sheet.error.is_some(), "the warning stays to be read");
+            assert_eq!(
+                sheet.agreed_host("ana@example.com").as_deref(),
+                Some("jmap.mallory.com")
+            );
+            assert_eq!(sheet.agreed_host("ben@example.com"), None);
+        });
+    }
 
     #[test]
     fn an_empty_spaces_cards_add_the_account_into_it() {

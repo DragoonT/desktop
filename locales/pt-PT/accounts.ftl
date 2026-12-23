@@ -58,6 +58,7 @@ accounts-fastmail-title = O Fastmail inicia sessão com um token de API
 accounts-fastmail-body = Crie um nas definições do Fastmail com acesso a Mail e a Email submission, para o Nimbra poder enviar. A palavra-passe fica no Fastmail.
 accounts-jmap-title = Este servidor tem JMAP
 accounts-jmap-body = Inicie sessão com a palavra-passe. Se o fornecedor criar palavras-passe de app ou chaves de API, também funcionam.
+accounts-jmap-foreign = O servidor JMAP indicado para { $asked } é { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse servidor apenas se o seu fornecedor lho tiver indicado.
 accounts-make-api-token = Criar um token de API
 accounts-google-review-title = A Google ainda está a rever o Nimbra
 accounts-google-review-body = Até lá, adicione o Gmail com uma palavra-passe de app. Demora um minuto e requer a verificação em dois passos ativada.

@@ -58,6 +58,7 @@ accounts-fastmail-title = A Fastmail API-tokennel jelentkezik be
 accounts-fastmail-body = Hozzon létre egyet a Fastmail beállításaiban, hozzáféréssel a Mail és az Email submission részhez, hogy a Nimbra küldeni is tudjon. A jelszava a Fastmailnél marad.
 accounts-jmap-title = Ez a szerver támogatja a JMAP-ot
 accounts-jmap-body = Jelentkezzen be a jelszavával. Ha a szolgáltatója alkalmazásjelszót vagy API-kulcsot ad, azokkal is működik.
+accounts-jmap-foreign = A(z) { $asked } címhez megadott JMAP-szerver a(z) { $name }, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a szerverrel, ha a szolgáltatója adta meg.
 accounts-make-api-token = API-token létrehozása
 accounts-google-review-title = A Google még ellenőrzi a Nimbrát
 accounts-google-review-body = Addig alkalmazásjelszóval adja hozzá a Gmailt. Egy percig tart, és be kell hozzá kapcsolni a kétlépcsős azonosítást.

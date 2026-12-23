@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail inicia sesión con un token de API
 accounts-fastmail-body = Crea uno en los ajustes de Fastmail con acceso a Mail y a Email submission para que Nimbra pueda enviar. Tu contraseña se queda en Fastmail.
 accounts-jmap-title = Este servidor tiene JMAP
 accounts-jmap-body = Inicia sesión con tu contraseña. Si tu proveedor ofrece contraseñas de aplicación o claves de API, también sirven.
+accounts-jmap-foreign = El servidor JMAP indicado para { $asked } es { $name }, que pertenece a otra organización. Puede que alguien se esté haciendo pasar por tu proveedor para obtener tu contraseña. Continúa con ese servidor solo si te lo dio tu proveedor.
 accounts-make-api-token = Crear un token de API
 accounts-google-review-title = Google aún está revisando Nimbra
 accounts-google-review-body = Mientras tanto, añade Gmail con una contraseña de aplicación. Lleva un minuto y requiere la verificación en dos pasos activada.

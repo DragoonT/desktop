@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail 使用 API 令牌登录
 accounts-fastmail-body = 在 Fastmail 的设置中创建一个令牌，授予“邮件”权限，以及“邮件提交”权限以便 Nimbra 发送邮件。你的密码只留在 Fastmail。
 accounts-jmap-title = 此服务器支持 JMAP
 accounts-jmap-body = 使用你的密码登录。如果你的服务商提供 App 密码或 API 密钥，也可以使用。
+accounts-jmap-foreign = { $asked } 所列的 JMAP 服务器是 { $name }，它属于另一个组织。可能有人冒充你的服务提供商来获取你的密码。只有在服务提供商告诉过你这个服务器时，才用它继续。
 accounts-make-api-token = 创建 API 令牌
 accounts-google-review-title = Google 仍在审核 Nimbra
 accounts-google-review-body = 在此之前，请使用 App 密码添加 Gmail。只需一分钟，但需要开启两步验证。

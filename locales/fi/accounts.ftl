@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail kirjautuu API-tunnuksella
 accounts-fastmail-body = Luo sellainen Fastmailin asetuksissa ja anna sille pääsy kohtiin Mail ja Email submission, jotta Nimbra voi lähettää viestejä. Salasanasi pysyy Fastmaililla.
 accounts-jmap-title = Tällä palvelimella on JMAP
 accounts-jmap-body = Kirjaudu salasanallasi. Jos palveluntarjoajasi tarjoaa sovellussalasanoja tai API-avaimia, myös ne toimivat.
+accounts-jmap-foreign = Osoitteelle { $asked } ilmoitettu JMAP-palvelin on { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä palvelimella vain, jos palveluntarjoajasi on antanut sen sinulle.
 accounts-make-api-token = Luo API-tunnus
 accounts-google-review-title = Google tarkistaa vielä Nimbraa
 accounts-google-review-body = Siihen asti lisää Gmail sovellussalasanalla. Se vie minuutin ja vaatii, että kaksivaiheinen vahvistus on käytössä.

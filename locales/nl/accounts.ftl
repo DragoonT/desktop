@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail logt in met een API-token
 accounts-fastmail-body = Maak er een aan in de instellingen van Fastmail, met toegang tot Mail en tot Email submission zodat Nimbra kan versturen. Je wachtwoord blijft bij Fastmail.
 accounts-jmap-title = Deze server ondersteunt JMAP
 accounts-jmap-body = Log in met je wachtwoord. Als je provider appwachtwoorden of API-sleutels aanbiedt, werkt een daarvan ook.
+accounts-jmap-foreign = De JMAP-server die voor { $asked } is opgegeven, is { $name }, van een andere organisatie. Misschien doet iemand zich voor als je provider om je wachtwoord te krijgen. Ga alleen verder met die server als je provider hem je heeft gegeven.
 accounts-make-api-token = Maak een API-token aan
 accounts-google-review-title = Google beoordeelt Nimbra nog
 accounts-google-review-body = Voeg tot die tijd Gmail toe met een appwachtwoord. Dat duurt een minuut en vereist dat verificatie in twee stappen aan staat.

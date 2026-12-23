@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail se conectează cu un token API
 accounts-fastmail-body = Creați unul în setările Fastmail, cu acces la Mail și la Email submission, ca Nimbra să poată trimite. Parola rămâne la Fastmail.
 accounts-jmap-title = Acest server are JMAP
 accounts-jmap-body = Conectați-vă cu parola. Dacă furnizorul oferă parole de aplicație sau chei API, merge și una dintre acestea.
+accounts-jmap-foreign = Serverul JMAP indicat pentru { $asked } este { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest server doar dacă vi l-a dat furnizorul dumneavoastră.
 accounts-make-api-token = Creați un token API
 accounts-google-review-title = Google încă verifică Nimbra
 accounts-google-review-body = Până atunci, adăugați Gmail cu o parolă de aplicație. Durează un minut și necesită verificarea în doi pași activată.

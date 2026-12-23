@@ -78,6 +78,7 @@ accounts-fastmail-title = Fastmail se přihlašuje tokenem API
 accounts-fastmail-body = Vytvoř ho v nastavení Fastmailu s přístupem k poště a k odesílání e-mailů, aby Nimbra mohla odesílat. Tvé heslo zůstane u Fastmailu.
 accounts-jmap-title = Tento server podporuje JMAP
 accounts-jmap-body = Přihlas se heslem. Pokud tvůj poskytovatel vydává hesla aplikací nebo klíče API, funguje i ono.
+accounts-jmap-foreign = Server JMAP uvedený pro { $asked } je { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto serverem, jen pokud ti ho dal tvůj poskytovatel.
 accounts-make-api-token = Vytvořit token API
 accounts-google-review-title = Google Nimbru ještě posuzuje
 accounts-google-review-body = Do té doby přidej Gmail s heslem aplikace. Zabere to minutu a vyžaduje zapnuté dvoufázové ověření.

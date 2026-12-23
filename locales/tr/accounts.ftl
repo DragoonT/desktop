@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail, API belirteciyle oturum açar
 accounts-fastmail-body = Fastmail ayarlarında, Posta erişimi ve Nimbra’nın gönderebilmesi için E-posta gönderimi erişimi olan bir belirteç oluşturun. Parolanız Fastmail’de kalır.
 accounts-jmap-title = Bu sunucuda JMAP var
 accounts-jmap-body = Parolanızla oturum açın. Sağlayıcınız uygulama parolası veya API anahtarı sunuyorsa bunlar da olur.
+accounts-jmap-foreign = { $asked } için belirtilen JMAP sunucusu, başka bir kuruluşa ait olan { $name }. Birisi parolanızı almak için sağlayıcınız gibi davranıyor olabilir. Bu sunucuyla yalnızca sağlayıcınız size verdiyse devam edin.
 accounts-make-api-token = API belirteci oluştur
 accounts-google-review-title = Google, Nimbra’yı hâlâ inceliyor
 accounts-google-review-body = O zamana kadar Gmail’i bir uygulama parolasıyla ekleyin. Bir dakika sürer ve 2 Adımlı Doğrulama’nın açık olması gerekir.

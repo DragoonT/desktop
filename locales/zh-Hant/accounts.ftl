@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail 使用 API 權杖登入
 accounts-fastmail-body = 在 Fastmail 的設定中建立一個權杖，授予「郵件」存取權，以及「電子郵件提交」權限讓 Nimbra 能寄信。你的密碼會留在 Fastmail。
 accounts-jmap-title = 此伺服器支援 JMAP
 accounts-jmap-body = 使用你的密碼登入。如果你的服務供應商提供應用程式密碼或 API 金鑰，也可以使用。
+accounts-jmap-foreign = { $asked } 所列的 JMAP 伺服器是 { $name }，它屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個伺服器時，才用它繼續。
 accounts-make-api-token = 建立 API 權杖
 accounts-google-review-title = Google 仍在審查 Nimbra
 accounts-google-review-body = 在此之前，請使用應用程式密碼加入 Gmail。只需要一分鐘，但必須開啟兩步驟驗證。

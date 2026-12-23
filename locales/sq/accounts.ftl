@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail hyn me një token API
 accounts-fastmail-body = Krijoni një të tillë te preferencat e Fastmail, me qasje te Mail dhe te Email submission, që Nimbra të mund të dërgojë. Fjalëkalimi juaj mbetet te Fastmail.
 accounts-jmap-title = Ky server ka JMAP
 accounts-jmap-body = Hyni me fjalëkalimin tuaj. Nëse ofruesi juaj krijon fjalëkalime aplikacioni ose çelësa API, edhe ato funksionojnë.
+accounts-jmap-foreign = Serveri JMAP i treguar për { $asked } është { $name }, që i përket një organizate tjetër. Dikush mund të hiqet si ofruesi juaj për të marrë fjalëkalimin tuaj. Vazhdoni me këtë server vetëm nëse jua ka dhënë ofruesi juaj.
 accounts-make-api-token = Krijo një token API
 accounts-google-review-title = Google ende po e shqyrton Nimbra-n
 accounts-google-review-body = Deri atëherë, shtoni Gmail me një fjalëkalim aplikacioni. Zgjat një minutë dhe kërkon verifikimin me 2 hapa të aktivizuar.
