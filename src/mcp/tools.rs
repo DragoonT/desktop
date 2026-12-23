@@ -845,17 +845,14 @@ fn thread_out(
         .iter()
         .map(|m| {
             let body = text::body(&m.blocks, with_quoted);
-            let (written, cut) = text::cut(&body.text, left);
+            let (mut written, cut) = text::cut(&body.text, left);
             left -= written.chars().count();
             truncated |= cut;
-            let mut wrapped = format!(
-                "<untrusted_email_body from=\"{}\">\n{written}",
-                m.from.address.replace('"', "")
-            );
             if cut {
-                wrapped.push_str("\n[… cut here: max_chars reached]");
+                written.push_str("\n[… cut here: max_chars reached]");
             }
-            wrapped.push_str("\n</untrusted_email_body>");
+            let wrapped =
+                text::untrusted("untrusted_email_body", "from", &m.from.address, &written);
             MessageOut {
                 message_id: m.key.clone(),
                 from: person(&m.from),
