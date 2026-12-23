@@ -45,6 +45,7 @@
 - **Emails beside the one you open no longer load their images.** The conversations above and below the open one are made ready ahead so that moving to them is instant, and they loaded their remote images there too, so a tracking pixel could tell its sender you had opened a mail you never did. They now load only the images of senders you always allow, and the rest once you open them. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **With remote images off, an email can no longer reach its sender through a PDF or 3D viewer.** Tags such as embed, object and iframe loaded what they named from the sender's server on macOS, which told them you had opened it. They now load nothing. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **An email can no longer pass for your words to an assistant.** An email could end the mark that tells assistants its text came from the sender, and some hidden characters got through. Both are now stopped. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **The sheet that sends for an assistant shows all it sends.** It left out everything after a line that looked like a quote and cut long text at 1,200 characters, yet all of it went out. It now shows the whole text, quote included. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.82] - 2026-12-22
 

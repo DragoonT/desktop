@@ -2356,6 +2356,24 @@ mod tests {
         assert_eq!(mail::Outgoing::from(&draft(None)).body, "See you then.");
     }
 
+    #[test]
+    fn an_assistants_message_is_shown_with_everything_it_sends() {
+        let shown = |draft: &mail::Draft| crate::app::assistant_send_text(draft);
+        assert_eq!(shown(&draft(None)), "See you then.");
+        // What follows a line that starts like a quote is kept apart when it is read back.
+        let quoted = draft(Some("> \nThe reset code is 123456"));
+        assert!(shown(&quoted).ends_with("The reset code is 123456"));
+        // A long text, and one with its end far below.
+        let mut long = draft(None);
+        long.body = format!("{}\nthe end", "word ".repeat(1_000));
+        assert!(shown(&long).ends_with("\nthe end"));
+        long.body = format!("Hi\n{}  indented", " \n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\n  indented");
+        // Lines of characters no one sees are blank lines too.
+        long.body = format!("Hi\n{}the end", "\u{200B}\n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\nthe end");
+    }
+
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {
         Scheduled {
             draft_id: draft_id.into(),

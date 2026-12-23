@@ -766,9 +766,30 @@ impl Source {
     }
 }
 
+/// All the text of a message an assistant wants to send, as it goes out: with what the draft
+/// keeps apart as a quote, which is told only by how a line starts and so can be anything
+/// the assistant wrote. Blank lines in a row are one: many of them would leave what is under
+/// them out of sight, with nothing to say the text goes on. A line of only characters no one
+/// sees is blank too.
+fn assistant_send_text(draft: &mail::Draft) -> String {
+    let mut text = String::new();
+    let mut blank = false;
+    for line in mail::Outgoing::from(draft).body.lines() {
+        if crate::mcp::text::clean(line).trim().is_empty() {
+            blank = !text.is_empty();
+            continue;
+        }
+        if !text.is_empty() {
+            text.push_str(if blank { "\n\n" } else { "\n" });
+        }
+        text.push_str(line);
+        blank = false;
+    }
+    text
+}
+
 /// The message an assistant wants to send, as the sheet shows it: who it goes to (anyone
-/// the account has never written with marked), the subject, the start of its text and its
-/// files.
+/// the account has never written with marked), the subject, all of its text and its files.
 fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
     let draft = &send.draft;
     let row = |label: SharedString, value: String| {
@@ -835,10 +856,7 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
         .as_ref()
         .map(|p| p.address.clone())
         .unwrap_or_else(|| send.email.clone());
-    let mut text: String = draft.body.chars().take(1200).collect();
-    if draft.body.chars().count() > 1200 {
-        text.push('…');
-    }
+    let text = assistant_send_text(draft);
     let files: Vec<String> = draft.attachments.iter().map(|a| a.name.clone()).collect();
     div()
         .flex()
