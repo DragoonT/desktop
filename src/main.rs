@@ -37,6 +37,7 @@ mod frames;
 #[cfg(target_os = "linux")]
 mod freedesktop;
 mod glide;
+mod gmail_sorting;
 mod help;
 mod http;
 mod input;
@@ -217,6 +218,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "map-pin",
     "phone",
     "news",
+    "mails",
+    "circle-ellipsis",
     "zap",
     "file",
     "image",
