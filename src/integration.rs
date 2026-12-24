@@ -68,6 +68,8 @@ pub enum Event {
         client: String,
         on: bool,
     },
+    /// The conversations' notes were read, or one changed (`notes`).
+    Notes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

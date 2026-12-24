@@ -23,6 +23,8 @@ pub(super) enum MoreAction {
     /// Writing help's summary and translation of the whole conversation (`ai_ui`).
     AiSummarize,
     AiTranslate,
+    /// The conversation's note, to write or change (`note_card.rs`).
+    Note,
 }
 
 /// What a message's own ⋯ menu (in its header, beside Reply) can do, to that message.
@@ -84,6 +86,9 @@ pub(super) enum RowAction {
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
     Label,
+    /// The thread's note, to write or change (whether it has one), in the reader
+    /// (`note_card.rs`).
+    Note(bool),
     OpenInGmail,
     /// The link to the conversation's latest email (`message_links`).
     CopyLink,
@@ -106,6 +111,8 @@ impl RowAction {
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
+            RowAction::Note(false) => ("sticky-note", t!("notes-add")),
+            RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
             RowAction::CopyLink => ("link", t!("actions-menu-copy-nimbra-link")),
             RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
@@ -124,6 +131,7 @@ impl RowAction {
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
+            RowAction::Note(_) => "note",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
@@ -3107,6 +3115,10 @@ impl Nimbra {
                         actions.push(RowAction::Label);
                     }
                 }
+                if !many {
+                    let noted = self.note_of(&self.mails[index]).is_some();
+                    actions.push(RowAction::Note(noted));
+                }
                 // Outlook's Find Related, for one thread: what it would search is said.
                 let person = (!many)
                     .then(|| {
@@ -3895,6 +3907,15 @@ impl Nimbra {
         if !draft && self.sent_last(self.selected) {
             items.push(remind_item());
         }
+        // Its note, in a card under the subject (`note_card.rs`).
+        if let Some(mail) = self.mails.get(self.selected) {
+            let label = if self.note_of(mail).is_some() {
+                t!("notes-edit")
+            } else {
+                t!("notes-add")
+            };
+            items.push((MoreAction::Note, "sticky-note", label));
+        }
         // The whole conversation; each message prints alone from its own ⋯.
         let conversation = self
             .mails
@@ -4266,6 +4287,14 @@ impl Nimbra {
                     }
                 }
                 Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
+                Some(MoreAction::Note) => {
+                    match self.more_from.and_then(|h| h.downcast::<MessageWindow>()) {
+                        Some(host) => cx.defer(move |cx| {
+                            host.update(cx, |host, _, cx| host.edit_note(cx)).ok();
+                        }),
+                        None => self.edit_open_note(cx),
+                    }
+                }
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
@@ -4543,6 +4572,7 @@ impl Nimbra {
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
+            | RowAction::Note(_)
             | RowAction::Find(_)
             | RowAction::MoveTo
             | RowAction::Label => {}
@@ -4587,6 +4617,7 @@ impl Nimbra {
                 }
             }
             RowAction::Find(related) => self.find_related(row, related, cx),
+            RowAction::Note(_) => self.edit_note(row, cx),
             // Opened from `menu_choice`.
             RowAction::MoveTo | RowAction::Label => {}
         }
@@ -4853,14 +4884,23 @@ impl Nimbra {
         };
         let (width, height) = (toast.width, toast.height);
         // Long enough to read it (`notices`); a failure, or one with a button to act on,
-        // stays until it is put away.
+        // stays until it is put away. Undo of a deleted note goes as Undo send does (its
+        // default, "5 s", when that is off).
         let said = self
             .notice_shown
             .clone()
             .unwrap_or_else(|| toast.text.clone());
         let failed = self.is_failure(&said);
-        let keep = failed || toast.action.is_some();
-        let shown_for = reading_time(&said);
+        let undoes = matches!(toast.action, Some(NoticeAction::RestoreNote(..)));
+        let keep = failed || toast.action.is_some() && !undoes;
+        let shown_for = if undoes {
+            Duration::from_secs(match self.settings.undo_send {
+                0 => 6,
+                s => s.into(),
+            })
+        } else {
+            reading_time(&said)
+        };
         // With where its button is on the keyboard, for a screen reader.
         let said = self.notice_spoken(&said);
         // Above the Undo pill when that is showing too.
