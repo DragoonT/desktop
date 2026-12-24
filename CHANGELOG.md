@@ -11,6 +11,7 @@
 - **Emails take less memory and processor time on Linux.** An open email now uses about 25 to 35 MB less memory, and more than that on a computer without a graphics card. An email with a moving animation no longer keeps the processor busy.
 - Linux: Nimbra opens a little faster, and uses less memory until you open or write your first email.
 - **Nimbra opens a little sooner on Linux.** It now reads the system's fonts and checks the sandbox that emails are shown in while the window is being made, instead of before it. If that check hangs, the window no longer waits for it.
+- **Nimbra starts faster on Linux and uses less memory.** With a graphics card that supports Vulkan, your mail shows a little sooner, Settings and address suggestions open more quickly, and Nimbra takes less of the computer's and the graphics card's memory.
 
 ### Fixed
 
