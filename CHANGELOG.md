@@ -9,6 +9,7 @@
 ### Changed
 
 - **Emails take less memory and processor time on Linux.** An open email now uses about 25 to 35 MB less memory, and more than that on a computer without a graphics card. An email with a moving animation no longer keeps the processor busy.
+- Linux: Nimbra opens a little faster, and uses less memory until you open or write your first email.
 
 ### Fixed
 
