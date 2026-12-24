@@ -1863,6 +1863,7 @@ impl Nimbra {
                         Ok(Ok(Some(path))) => Target::Chosen(path),
                         Ok(Ok(None)) | Err(_) => return,
                         Ok(Err(error)) => {
+                            crate::picker::log(&error);
                             this.update(cx, |this, cx| {
                                 this.say_failure_in(
                                     shown_in,
