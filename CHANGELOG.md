@@ -20,6 +20,7 @@
 - **Pasting a long text no longer freezes the message you're writing.** Several hundred lines could take ten seconds or more to appear. They now show at once. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 - **Labels on Gmail added with an app password.** These accounts showed your Gmail labels as folders, with no Label button, so filing an email always took it out of the inbox. They now have Labels, as with Google's sign-in: press L to put one or more on a conversation, and it stays in the inbox. Thanks, Pathik, for the report.
 - **Sent shows people's names.** An email written in Nimbra was listed in Sent and Drafts by the address alone. It now shows the person's name from Apple Contacts, when that is on, or else as Nimbra learned it from your mail, for emails you already sent too. This changes only what you see: the names are not added to the emails you send.
+- **Emails with emoji show on Fedora again.** On Linux systems whose color emoji come in the newer font format, as Fedora's do, an email with an emoji in it failed to show, and one in a message you wrote made the editor start over. Thanks, [thoriqadillah](https://github.com/thoriqadillah), for the report.
 
 ## [0.1.84] - 2026-12-24
 
