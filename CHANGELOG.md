@@ -39,6 +39,8 @@
 - **Nimbra says why a file window won't open.** When the system's Open or Save window failed to appear, clicking Attach, or a button in Settings that opens one, did nothing. Nimbra now shows the reason. Thanks, [kua8](https://github.com/kua8).
 - **An account you sign out of or turn off takes its emails with it at once.** They could stay in All inboxes, Snoozed, search results and their own windows, where they still opened. Signing out also takes its messages out of Scheduled.
 - **A window you just opened shows its latest change on X11.** On Linux with X11 or XWayland, a new window could stay one step behind until something else in it changed. In Settings, for example, the row that says whether Nimbra is your default mail app could be empty.
+- **Emails open faster after a plain-text one.** Opening a plain message shut down what draws formatted emails, so the next one had to start it again. It now stays ready for two minutes. Going back to the email next to the one you're reading also shows it at once, without loading its images again.
+- **A link's address goes away with its email.** Archiving an email with the pointer on a link could leave that link's address showing over the next one.
 
 ## [0.1.85] - 2026-12-24
 
