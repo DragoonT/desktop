@@ -41,6 +41,7 @@
 - **A window you just opened shows its latest change on X11.** On Linux with X11 or XWayland, a new window could stay one step behind until something else in it changed. In Settings, for example, the row that says whether Nimbra is your default mail app could be empty.
 - **Emails open faster after a plain-text one.** Opening a plain message shut down what draws formatted emails, so the next one had to start it again. It now stays ready for two minutes. Going back to the email next to the one you're reading also shows it at once, without loading its images again.
 - **A link's address goes away with its email.** Archiving an email with the pointer on a link could leave that link's address showing over the next one.
+- **What you type in a menu no longer lands in your message.** On Linux, with a menu open over an email you were writing, its keys went into the email as well: letters and empty lines were added to it, Backspace deleted from it, and Escape asked to save the draft. On Hyprland and Sway, a time typed in Send later did the same and could be sent with the email.
 
 ## [0.1.85] - 2026-12-24
 
