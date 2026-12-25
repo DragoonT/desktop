@@ -13,6 +13,8 @@
 - **Linux: Nimbra's tray icon shows when the tray starts after Nimbra,** or is started again.
 - **Alt+T shows or hides Cc and Bcc.** While writing a message, press Alt+T (⌥T on a Mac) to show both fields and type in Cc, from the message's text too. Press it again to hide them while they are empty. You can change the key in Settings › Shortcuts.
 - **Tab goes from To straight to Subject.** It stopped on the Cc Bcc button in between. With Cc and Bcc open, it goes through them first.
+- **⌘K finds everything in the sidebar, folded or not.** Type a name in the command palette to open any account, mailbox or label, even in a section you folded away or one you hid from the sidebar. With nothing typed, it lists what the sidebar shows, as before.
+- **Your other Spaces are easier to find with ⌘K.** Typing a Space's name now matches the name itself, so its “Go to Space” row comes up higher.
 
 ### Fixed
 
@@ -23,6 +25,7 @@
 - **An open email takes new colors right away.** With a dark theme, an email that Nimbra darkens kept its old background when you chose other colors in Settings › Appearance. On Windows and Linux, emails opened afterwards could keep it too. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The Trash and Spam shortcut in search works on Windows and Linux.** It was Alt+Tab, which switches windows there. It is now Alt+T, and ⌥T on a Mac, where ⌥⇥ still works too. You can change it in Settings › Shortcuts.
 - **⌘K works in an empty mailbox.** With nothing in the list, such as in Spam or at Inbox zero, the command palette opened without showing, and no shortcut worked until you clicked. Thanks, [JayChauhan2](https://github.com/JayChauhan2).
+- **⌘K offers a conversation's commands only when you're on one.** With none open or selected, it still listed Mark done, Reply and the rest, and they acted on a conversation you hadn't picked.
 
 ## [0.1.86] - 2026-12-25
 
